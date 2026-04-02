@@ -61,9 +61,13 @@ async def synthesize_commands(
     intent: str,
     slots: dict[str, Any],
     rag_text: str,
+    topology_hint: str = "",
 ) -> dict[str, Any]:
+    excerpts = rag_text
+    if topology_hint.strip():
+        excerpts = (rag_text + "\n\n" + topology_hint.strip()).strip()
     payload = json.dumps(
-        {"intent": intent, "slots": slots, "document_excerpts": rag_text},
+        {"intent": intent, "slots": slots, "document_excerpts": excerpts},
         ensure_ascii=False,
     )
     raw = await chat_completion(

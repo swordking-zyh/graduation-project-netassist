@@ -1,8 +1,27 @@
 # 毕业设计：大语言模型增强的网络配置助手
 
-面向 **H3C Comware V7**（S5130/S5500 等）的原型系统：用自然语言描述运维意图 → **意图识别与填槽** → **RAG 检索手册片段** → **生成 CLI 命令** → **规则/高危校验** →（可选）经确认后 **SSH 下发** 并查看回显。
+面向 **H3C Comware V7**（S5130/S5500 等）的原型系统：用自然语言描述运维意图 → **意图识别与填槽** → **RAG 检索手册片段** → **简化知识图谱拓扑提示** → **生成 CLI** → **高危校验 + 依赖/版本规则** →（可选）**SSH 下发** → **回显解析** →（失败）**LLM 诊断与修正建议**；全程 **SQLite 审计** 可导出。
 
 详细架构、需求与项目管理见：**[docs/项目管理与系统设计.md](docs/项目管理与系统设计.md)**。
+
+---
+
+## 零、成品能力清单（与开题对齐）
+
+| 能力 | 实现位置 |
+|------|----------|
+| 对话理解、多轮槽位、缺参追问 | `app/services/dialogue.py` + `pipeline.py` |
+| RAG（Chroma + 切片入库） | `rag_service.py`、`scripts/ingest_knowledge.py` |
+| **简化知识图谱**（概念—关系 JSON + 按意图注入） | `data/knowledge_graph.json`、`knowledge_graph.py` |
+| 命令合成 + 验证命令建议 | `dialogue.synthesize_commands` |
+| 高危黑名单 | `command_validator.py` |
+| **依赖/版本规则**（VLAN 先于端口、SVI 与 VLAN 等） | `rule_engine.py`，`.env` 中 `DEVICE_SERIES`、`COMWARE_VERSION_HINT` |
+| SSH 下发 | `ssh_executor.py` |
+| **回显判定 + 失败诊断闭环** | `echo_verify.py`；执行结果写入会话与审计库 |
+| **审计与导出** | `audit_log.py` → `data/audit.db`；API 导出 JSON |
+| Web + Swagger | `static/index.html`、`/docs` |
+
+答辩时可演示：**对话 → 引用来源与图谱提示 → 下发 → 判定与诊断**；浏览器打开「本会话审计 JSON」作为**可审计**佐证。
 
 ---
 
@@ -43,6 +62,8 @@ python scripts\ingest_knowledge.py
 
 会在 `data/chroma_db/` 下生成 Chroma 数据（该目录已在 `.gitignore` 中，勿提交）。
 
+**审计库**：首次启动服务会自动创建 **`data/audit.db`**（同样勿提交）。用于记录每轮对话与每次 SSH 执行、回显判定与诊断文本。
+
 **启动 Web 服务：**
 
 ```powershell
@@ -78,7 +99,10 @@ uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 | `/api/chat` | POST | 发送用户消息，返回回复、意图、命令列表、RAG 来源等 |
 | `/api/session/{session_id}/pending` | GET | 当前会话待下发命令列表 |
 | `/api/session/{session_id}/reset` | POST | **清空该会话**（历史、槽位、待下发命令） |
-| `/api/execute` | POST | `confirm: true` 时对命令做安全校验后 SSH 顺序执行 |
+| `/api/execute` | POST | `confirm: true` 时 SSH 执行；返回 **`verification_status`**（success/failure/unknown）、**`diagnosis`**（失败且已配 LLM 时） |
+| `/api/knowledge/graph` | GET | 返回简化知识图谱 JSON（节点、边、意图绑定） |
+| `/api/session/{session_id}/audit` | GET | **导出该会话**全部对话轮次与执行记录（上交/复查） |
+| `/api/audit/recent` | GET | 最近若干条对话审计（`limit` 默认 30） |
 
 `/api/chat` 请求体示例：
 
@@ -123,6 +147,9 @@ python scripts\run_eval.py --json-out eval\last_run.json
 | `SSH_HOST` / `SSH_PORT` / `SSH_USERNAME` / `SSH_PASSWORD` | 设备 SSH；留空则不下发 |
 | `SSH_DEVICE_TYPE` | 默认 `hp_comware`（H3C Comware） |
 | `CHROMA_PATH` | 向量库目录，默认 `./data/chroma_db` |
+| `AUDIT_DB_PATH` | 审计库路径，默认 `./data/audit.db` |
+| `DEVICE_SERIES` | （可选）如 `S5130`，写入规则提示 |
+| `COMWARE_VERSION_HINT` | （可选）如 `V7`，写入规则提示 |
 | `SENTENCE_TRANSFORMERS_HOME` | （可选）本地嵌入模型缓存目录 |
 
 ### 常见平台配置示例（仅供参考，以各平台最新文档为准）
@@ -206,6 +233,18 @@ git config user.email "你的邮箱@example.com"
 
 ---
 
-## 九、许可证与声明
+## 九、上交/打包建议（成品提交）
+
+建议向学校提交的压缩包内包含：
+
+- **全部源代码**（不含 `.env`、`data/chroma_db/`、`data/audit.db`、`.venv/`）。
+- **`README.md`（本文件）**、`docs/项目管理与系统设计.md`、开题/论文 PDF（若允许）。
+- **`eval/dialog_cases.json`** 及你跑评测生成的 **`eval/last_run.json`**（若已运行 `run_eval.py --json-out`）。
+
+审阅人可按 README **重建环境**：复制 `.env.example` → `.env`、安装依赖、`ingest_knowledge.py`、启动 `uvicorn` 复现。
+
+---
+
+## 十、许可证与声明
 
 本仓库为 **毕业设计原型**，生成命令 **不构成**对生产环境操作的授权；**高危操作**须人工审核，作者与指导教师不对误操作承担责任。

@@ -29,5 +29,10 @@ class Settings(BaseSettings):
 
     embedding_model: str = "paraphrase-multilingual-MiniLM-L12-v2"
 
+    # 审计与设备元数据（论文「可审计 / 版本适配」）
+    audit_db_path: str = str(ROOT / "data" / "audit.db")
+    device_series: str = ""
+    comware_version_hint: str = ""
+
 
 settings = Settings()

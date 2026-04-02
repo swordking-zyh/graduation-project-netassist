@@ -1,3 +1,6 @@
+import asyncio
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
@@ -12,13 +15,28 @@ from app.schemas import (
     PendingResponse,
     SessionResetResponse,
 )
+from app.services.audit_log import fetch_recent_turns, fetch_session_audit, init_db, log_execution
 from app.services.command_validator import validate_commands
+from app.services.echo_verify import analyze_comware_output, diagnose_failure
+from app.services.knowledge_graph import get_full_graph
 from app.services.pipeline import run_chat_turn
 from app.services.rag_service import rag_chunk_count
 from app.services.session_store import get_session, reset_session
 from app.services.ssh_executor import execute_on_device
 
-app = FastAPI(title="大语言模型增强的网络配置助手", version="0.3.0")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    yield
+
+
+app = FastAPI(
+    title="大语言模型增强的网络配置助手",
+    version="1.0.0",
+    description="毕业设计成品：RAG + 规则引擎 + 简化知识图谱 + SSH + 回显验证与诊断 + SQLite 审计",
+    lifespan=lifespan,
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -48,11 +66,33 @@ async def health():
     chunks = rag_chunk_count()
     return {
         "ok": True,
+        "version": "1.0.0",
         "llm_configured": has_llm,
         "ssh_configured": has_ssh,
         "rag_chunks": chunks,
+        "audit_db": settings.audit_db_path,
         "rag_hint": "运行 python scripts/ingest_knowledge.py 构建向量库" if chunks == 0 else None,
     }
+
+
+@app.get("/api/knowledge/graph")
+async def knowledge_graph():
+    """简化知识图谱（JSON），供论文插图或前端展示。"""
+    return get_full_graph()
+
+
+@app.get("/api/audit/recent")
+async def audit_recent(limit: int = 30):
+    """最近对话审计记录（脱敏：不含密钥）。"""
+    if limit > 200:
+        limit = 200
+    return {"turns": await asyncio.to_thread(fetch_recent_turns, limit)}
+
+
+@app.get("/api/session/{session_id}/audit")
+async def session_audit(session_id: str):
+    """导出单会话全部对话与执行记录，便于上交材料与复查。"""
+    return await asyncio.to_thread(fetch_session_audit, session_id)
 
 
 @app.post("/api/chat", response_model=ChatResponse)
@@ -83,17 +123,96 @@ async def reset_session_route(session_id: str):
 @app.post("/api/execute", response_model=ExecuteResponse)
 async def execute(body: ExecuteRequest):
     if not body.confirm:
-        return ExecuteResponse(ok=False, output="", error="请设置 confirm=true 以确认下发。")
+        return ExecuteResponse(
+            ok=False,
+            output="",
+            error="请设置 confirm=true 以确认下发。",
+            verification_status=None,
+            verification_reasons=None,
+            diagnosis=None,
+        )
     allowed, warnings = validate_commands(body.commands)
     if not allowed:
+        await asyncio.to_thread(
+            log_execution,
+            body.session_id,
+            body.commands,
+            "",
+            False,
+            None,
+            None,
+            None,
+            "安全校验未通过：" + "；".join(warnings),
+        )
         return ExecuteResponse(
             ok=False,
             output="",
             error="命令未通过安全校验，已禁止下发：" + "；".join(warnings),
+            verification_status=None,
+            verification_reasons=None,
+            diagnosis=None,
         )
-    ok, output, err = await execute_on_device(body.commands)
-    if not ok:
-        return ExecuteResponse(ok=False, output=output or "", error=err or "执行失败")
+
+    ssh_ok, output, err = await execute_on_device(body.commands)
     state = get_session(body.session_id)
-    state.history.append({"role": "system", "content": f"[SSH 执行结果]\n{output}"})
-    return ExecuteResponse(ok=True, output=output, error=None)
+    intent = state.last_intent or "unknown"
+    slots = dict(state.slots)
+
+    if not ssh_ok:
+        await asyncio.to_thread(
+            log_execution,
+            body.session_id,
+            body.commands,
+            output or "",
+            False,
+            None,
+            None,
+            None,
+            err,
+        )
+        return ExecuteResponse(
+            ok=False,
+            output=output or "",
+            error=err or "执行失败",
+            verification_status=None,
+            verification_reasons=None,
+            diagnosis=None,
+        )
+
+    v_status, v_reasons = analyze_comware_output(output, body.commands)
+    diagnosis: str | None = None
+    if v_status == "failure" and settings.llm_api_key:
+        diagnosis = await diagnose_failure(body.commands, output, intent, slots)
+
+    hist = f"[SSH 执行结果]\n{output}\n[回显判定] {v_status}"
+    if v_reasons:
+        hist += "\n[判定依据] " + "; ".join(v_reasons)
+    if diagnosis:
+        hist += f"\n[诊断与修正建议]\n{diagnosis}"
+    state.history.append({"role": "system", "content": hist})
+
+    await asyncio.to_thread(
+        log_execution,
+        body.session_id,
+        body.commands,
+        output,
+        True,
+        v_status,
+        v_reasons,
+        diagnosis,
+        None,
+    )
+
+    exec_ok = v_status != "failure"
+    err_msg = None
+    if not exec_ok:
+        err_msg = "设备回显表明命令可能未成功执行，请查看 output 与 diagnosis。"
+
+    return ExecuteResponse(
+        ok=exec_ok,
+        output=output,
+        error=err_msg,
+        verification_status=v_status,
+        verification_reasons=v_reasons,
+        diagnosis=diagnosis,
+    )

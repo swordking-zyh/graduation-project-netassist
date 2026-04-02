@@ -26,9 +26,13 @@ class ExecuteRequest(BaseModel):
 
 
 class ExecuteResponse(BaseModel):
+    """ok：SSH 下发成功且回显未判为 failure 时为 True；详见 verification_status。"""
     ok: bool
     output: str
     error: str | None = None
+    verification_status: str | None = None
+    verification_reasons: list[str] | None = None
+    diagnosis: str | None = None
 
 
 class PendingResponse(BaseModel):

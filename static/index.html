@@ -208,7 +208,8 @@
         <label for="confirm-exec" style="margin:0">我已确认在实验环境执行</label>
       </div>
       <button class="danger" id="exec" type="button">SSH 下发（需 .env 与确认）</button>
-      <p class="meta" style="margin-top:0.75rem">高危命令会被后端拒绝。使用说明见项目根目录 <strong>README.md</strong>。首次请先 <code>python scripts/ingest_knowledge.py</code>。</p>
+      <p style="margin:0.5rem 0 0"><a href="#" id="export-audit" style="color:var(--accent);font-size:0.8rem">在新标签打开本会话审计 JSON</a></p>
+      <p class="meta" style="margin-top:0.75rem">下发后会进行<strong>回显判定</strong>；失败时自动<strong>LLM 诊断</strong>。高危命令会被拒绝。详见 <strong>README.md</strong>。首次请先 <code>python scripts/ingest_knowledge.py</code>。</p>
     </aside>
   </main>
   <script>
@@ -316,6 +317,12 @@
       }
     });
 
+    document.getElementById("export-audit").addEventListener("click", (e) => {
+      e.preventDefault();
+      const sid = sidEl.value.trim() || "default";
+      window.open(API + "/api/session/" + encodeURIComponent(sid) + "/audit", "_blank", "noopener");
+    });
+
     document.getElementById("exec").addEventListener("click", async () => {
       const sid = sidEl.value.trim() || "default";
       if (!lastCommands.length) {
@@ -332,8 +339,14 @@
         body: JSON.stringify({ session_id: sid, commands: lastCommands, confirm: true }),
       });
       const d = await r.json();
-      if (d.ok) appendMsg("bot", "SSH 输出:\n" + d.output, "执行成功");
-      else appendMsg("bot", "执行失败: " + (d.error || "") + (d.output ? "\n" + d.output : ""), "");
+      let body = "";
+      if (d.output) body += d.output;
+      body += "\n\n———\n回显判定: " + (d.verification_status || "—");
+      if (d.verification_reasons && d.verification_reasons.length)
+        body += "\n依据: " + d.verification_reasons.join("；");
+      if (d.diagnosis) body += "\n\n【诊断与修正建议】\n" + d.diagnosis;
+      if (d.error) body += "\n\n" + d.error;
+      appendMsg("bot", body.trim() || JSON.stringify(d), d.ok ? "闭环：判定通过" : "闭环：请复核回显/诊断");
     });
 
     refreshHealth();

@@ -1,0 +1,48 @@
+{
+  "nodes": [
+    {"id": "n_vlan", "label": "VLAN", "type": "layer2"},
+    {"id": "n_access", "label": "Access端口", "type": "port"},
+    {"id": "n_trunk", "label": "Trunk端口", "type": "port"},
+    {"id": "n_svi", "label": "Vlan-interface(SVI)", "type": "layer3"},
+    {"id": "n_acl", "label": "ACL", "type": "security"},
+    {"id": "n_route", "label": "静态路由", "type": "routing"}
+  ],
+  "edges": [
+    {
+      "source": "n_access",
+      "target": "n_vlan",
+      "relation": "member_of",
+      "description": "Access 口划入某一 VLAN；需 VLAN 已存在或同批创建"
+    },
+    {
+      "source": "n_trunk",
+      "target": "n_vlan",
+      "relation": "permits",
+      "description": "Trunk 允许多个 VLAN 通过，需 port trunk permit"
+    },
+    {
+      "source": "n_svi",
+      "target": "n_vlan",
+      "relation": "binds_to",
+      "description": "三层 VLAN 接口与 VLAN 编号对应，需先创建 VLAN"
+    },
+    {
+      "source": "n_acl",
+      "target": "n_access",
+      "relation": "applied_on",
+      "description": "ACL 可应用在物理口或 VLAN 接口的 inbound/outbound"
+    },
+    {
+      "source": "n_route",
+      "target": "n_svi",
+      "relation": "uses_next_hop",
+      "description": "静态路由下一跳需可达，常依赖 SVI 或三层口地址"
+    }
+  ],
+  "intent_nodes": {
+    "vlan_config": ["n_vlan", "n_access", "n_trunk"],
+    "interface_ip": ["n_svi", "n_vlan"],
+    "acl_config": ["n_acl", "n_access"],
+    "route_static": ["n_route", "n_svi"]
+  }
+}
