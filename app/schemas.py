@@ -34,3 +34,9 @@ class ExecuteResponse(BaseModel):
 class PendingResponse(BaseModel):
     session_id: str
     commands: list[str]
+
+
+class SessionResetResponse(BaseModel):
+    session_id: str
+    ok: bool = True
+    message: str = "会话已清除"

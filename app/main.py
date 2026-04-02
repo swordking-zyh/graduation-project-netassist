@@ -10,14 +10,15 @@ from app.schemas import (
     ExecuteRequest,
     ExecuteResponse,
     PendingResponse,
+    SessionResetResponse,
 )
 from app.services.command_validator import validate_commands
 from app.services.pipeline import run_chat_turn
 from app.services.rag_service import rag_chunk_count
-from app.services.session_store import get_session
+from app.services.session_store import get_session, reset_session
 from app.services.ssh_executor import execute_on_device
 
-app = FastAPI(title="大语言模型增强的网络配置助手", version="0.2.0")
+app = FastAPI(title="大语言模型增强的网络配置助手", version="0.3.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -71,6 +72,12 @@ async def chat(body: ChatRequest):
 async def pending_commands(session_id: str):
     state = get_session(session_id)
     return PendingResponse(session_id=session_id, commands=list(state.pending_commands))
+
+
+@app.post("/api/session/{session_id}/reset", response_model=SessionResetResponse)
+async def reset_session_route(session_id: str):
+    reset_session(session_id)
+    return SessionResetResponse(session_id=session_id)
 
 
 @app.post("/api/execute", response_model=ExecuteResponse)

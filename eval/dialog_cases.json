@@ -25,6 +25,16 @@
       "id": "query-1",
       "message": "怎么查看当前 VLAN 和端口状态？",
       "expect_intent": "query_status"
+    },
+    {
+      "id": "route-1",
+      "message": "添加静态路由到 10.2.0.0 掩码 255.255.0.0 下一跳 192.168.1.1",
+      "expect_intent": "route_static"
+    },
+    {
+      "id": "general-1",
+      "message": "Comware 里 system-view 是做什么的？",
+      "expect_intent": "general_help"
     }
   ]
 }

@@ -1,52 +1,211 @@
 # 毕业设计：大语言模型增强的网络配置助手
 
-面向 **H3C Comware V7** 的原型系统：自然语言 → 意图/槽位 → **RAG** → 命令生成 → 规则校验 →（可选）**SSH** 下发。
+面向 **H3C Comware V7**（S5130/S5500 等）的原型系统：用自然语言描述运维意图 → **意图识别与填槽** → **RAG 检索手册片段** → **生成 CLI 命令** → **规则/高危校验** →（可选）经确认后 **SSH 下发** 并查看回显。
 
-## 环境要求
+详细架构、需求与项目管理见：**[docs/项目管理与系统设计.md](docs/项目管理与系统设计.md)**。
 
-- Python 3.10+
-- 可访问的大模型 **OpenAI 兼容** API（`.env` 中配置）
+---
 
-## 快速开始
+## 一、使用前你需要准备什么
+
+| 项目 | 说明 |
+|------|------|
+| Python | **3.10 及以上** |
+| 大模型 API | 任意 **OpenAI 兼容** 的 HTTP 接口（见下文「常见平台配置示例」） |
+| 向量库 | 首次必须执行入库脚本，否则 RAG 为空（仍可对话，但提示质量下降） |
+| 交换机 / HCL | **可选**。不配 SSH 时，系统只生成命令；配了 `.env` 后可在实验环境下发 |
+
+---
+
+## 二、安装与启动（Windows PowerShell）
+
+在 **`毕业设计` 文件夹** 内操作（本仓库唯一代码根目录）。
 
 ```powershell
-cd 毕业设计
+cd c:\毕业论文\毕业设计
+
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+
 copy .env.example .env
-# 编辑 .env 填写 LLM_API_KEY、LLM_BASE_URL、LLM_MODEL
+notepad .env
+```
+
+编辑 `.env`：至少填写 **`LLM_API_KEY`**，并按你所用的平台设置 **`LLM_BASE_URL`** 与 **`LLM_MODEL`**（见第四节）。
+
+**构建向量库（必做，首次或更换 `data/knowledge/` 后）：**
+
+```powershell
+$env:PYTHONPATH = (Get-Location).Path
 python scripts\ingest_knowledge.py
+```
+
+会在 `data/chroma_db/` 下生成 Chroma 数据（该目录已在 `.gitignore` 中，勿提交）。
+
+**启动 Web 服务：**
+
+```powershell
 $env:PYTHONPATH = (Get-Location).Path
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-浏览器打开 <http://127.0.0.1:8000/> ，或查看 API 文档 <http://127.0.0.1:8000/docs> 。
+也可直接运行 **`.\run.ps1`**（需已创建虚拟环境并安装依赖）。
 
-## 目录说明
+---
 
-| 路径 | 说明 |
-|------|------|
-| `app/` | FastAPI 应用与业务模块 |
-| `data/knowledge/` | 待入库的 Markdown 知识（可替换为你的 H3C 摘录） |
-| `data/chroma_db/` | 向量库（运行入库脚本后生成，**勿提交 Git**） |
-| `scripts/ingest_knowledge.py` | 构建/重建 Chroma |
-| `static/` | Web 对话页 |
-| `docs/` | 项目管理与系统设计 |
-| `eval/` | 评测用对话样例 |
+## 三、如何使用本系统
 
-## SSH 下发（可选）
+### 1. Web 对话界面
 
-在 `.env` 中配置 `SSH_HOST`、`SSH_USERNAME`、`SSH_PASSWORD`，设备类型默认 `hp_comware`。前端勾选确认后调用「SSH 下发」。**仅在实验环境使用。**
+浏览器打开：**http://127.0.0.1:8000/**
 
-## 版本管理
+- 顶部徽章：**LLM 已配置**、**SSH**、**RAG 条数**。若 RAG 为 0，请先执行 `ingest_knowledge.py`。
+- **session_id**：同一 ID 共享多轮上下文与槽位；换题目可改 ID 或点 **清空会话**。
+- 输入自然语言，例如：「把 GigabitEthernet1/0/1 配成 Access 加入 VLAN 10」。
+- 右侧 **最近一次生成的命令** 可 **复制**；勾选「实验环境」后 **SSH 下发**（需 `.env` 中 SSH 已配置且命令通过安全校验）。
+- 含 **reboot / reset saved-configuration** 等高危语法的命令会被后端拒绝自动下发。
 
-本仓库已提供 `.gitignore`；本地初始化：
+### 2. 交互式 API 文档
 
-```powershell
-git init
-git add .
-git commit -m "chore: initial graduation project baseline"
+打开：**http://127.0.0.1:8000/docs**
+
+可调试：
+
+| 接口 | 方法 | 作用 |
+|------|------|------|
+| `/api/health` | GET | 健康检查：LLM / SSH / RAG 片段数量 |
+| `/api/chat` | POST | 发送用户消息，返回回复、意图、命令列表、RAG 来源等 |
+| `/api/session/{session_id}/pending` | GET | 当前会话待下发命令列表 |
+| `/api/session/{session_id}/reset` | POST | **清空该会话**（历史、槽位、待下发命令） |
+| `/api/execute` | POST | `confirm: true` 时对命令做安全校验后 SSH 顺序执行 |
+
+`/api/chat` 请求体示例：
+
+```json
+{
+  "message": "给 Vlan-interface10 配置 IP 192.168.10.1 255.255.255.0",
+  "session_id": "demo"
+}
 ```
 
-勿将 `.env` 与 `data/chroma_db/` 提交入库。
+`/api/execute` 请求体示例：
+
+```json
+{
+  "session_id": "demo",
+  "commands": ["system-view", "display version"],
+  "confirm": true
+}
+```
+
+### 3. 命令行批量评测（论文用）
+
+在已配置 `.env` 且已入库的前提下：
+
+```powershell
+$env:PYTHONPATH = (Get-Location).Path
+python scripts\run_eval.py
+python scripts\run_eval.py --json-out eval\last_run.json
+```
+
+会读取 `eval/dialog_cases.json` 中的用例，打印意图是否与 `expect_intent` 一致，并可导出 JSON 便于写实验章节。
+
+---
+
+## 四、`.env` 配置说明
+
+| 变量 | 含义 |
+|------|------|
+| `LLM_API_KEY` | 大模型密钥 |
+| `LLM_BASE_URL` | 兼容 OpenAI 的网关地址，**不要**末尾多余路径，程序会自动拼 `/chat/completions` |
+| `LLM_MODEL` | 模型名称（以服务商文档为准） |
+| `SSH_HOST` / `SSH_PORT` / `SSH_USERNAME` / `SSH_PASSWORD` | 设备 SSH；留空则不下发 |
+| `SSH_DEVICE_TYPE` | 默认 `hp_comware`（H3C Comware） |
+| `CHROMA_PATH` | 向量库目录，默认 `./data/chroma_db` |
+| `SENTENCE_TRANSFORMERS_HOME` | （可选）本地嵌入模型缓存目录 |
+
+### 常见平台配置示例（仅供参考，以各平台最新文档为准）
+
+- **OpenAI 官方**：`LLM_BASE_URL=https://api.openai.com/v1`
+- **阿里云通义（OpenAI 兼容模式）**：在控制台查看「兼容 OpenAI」的 base URL，填入 `LLM_BASE_URL`，模型名填对应 `qwen-...`
+- **智谱 GLM**：使用其 OpenAI 兼容 base URL 与 `glm-4` 等模型名
+- **DeepSeek**：`https://api.deepseek.com/v1` 与 `deepseek-chat` 等
+
+若返回 HTTP 401/404，请核对 **URL 是否含 `/v1`**、**模型名** 与 **密钥** 是否属于同一区域/产品。
+
+---
+
+## 五、知识库：如何扩充
+
+1. 在 **`data/knowledge/`** 下添加或修改 **`.md`** 文件（建议按章节用 `##` 标题，便于切片）。
+2. 重新执行：`python scripts/ingest_knowledge.py`（会**重建**当前集合，旧向量被替换）。
+3. 重启或热重载后端后，新文档即可被检索。
+
+可将 H3C 官方《配置指导》《命令参考》整理为 Markdown 再入库，答辩时说明「知识来源与切片策略」即可。
+
+---
+
+## 六、项目结构
+
+```
+毕业设计/
+├── app/
+│   ├── main.py              # FastAPI 路由
+│   ├── config.py            # 配置（.env）
+│   ├── schemas.py           # 请求/响应模型
+│   └── services/            # 对话理解、RAG、合成、校验、SSH、编排 pipeline
+├── data/
+│   ├── knowledge/           # 入库用的 Markdown（可提交 Git）
+│   └── chroma_db/           # 向量库（本地生成，勿提交）
+├── scripts/
+│   ├── ingest_knowledge.py  # 构建 Chroma
+│   └── run_eval.py          # 批量跑评测用例
+├── static/
+│   └── index.html           # Web 前端
+├── eval/
+│   └── dialog_cases.json    # 评测样例
+├── docs/
+│   └── 项目管理与系统设计.md
+├── requirements.txt
+├── .env.example
+├── run.ps1
+└── README.md
+```
+
+---
+
+## 七、常见问题（FAQ）
+
+**Q：提示「未配置 LLM_API_KEY」**  
+A：确认项目根目录下有 `.env`（由 `.env.example` 复制），且变量名无误。
+
+**Q：RAG 条数为 0**  
+A：执行 `python scripts\ingest_knowledge.py`，并确认 `data/knowledge/` 内有 `.md` 文件。
+
+**Q：SSH 连接失败**  
+A：检查管理网连通性、账号权限、`SSH_DEVICE_TYPE`；Comware 需开启 SSH 登录类型等（按实验环境文档）。
+
+**Q：模型返回的不是合法 JSON**  
+A：会返回 422；可换更强模型或降低温度；也可重试同一问题。
+
+**Q：只想演示不下发设备**  
+A：不配置 SSH 即可；或使用「仅 display 类」只读命令在实验环境演示。
+
+---
+
+## 八、Git 与隐私
+
+- 不要将 **`.env`**、**`data/chroma_db/`** 提交到 Git。
+- 若尚未配置全局用户名，可在本仓库内设置：
+
+```powershell
+git config user.name "你的姓名"
+git config user.email "你的邮箱@example.com"
+```
+
+---
+
+## 九、许可证与声明
+
+本仓库为 **毕业设计原型**，生成命令 **不构成**对生产环境操作的授权；**高危操作**须人工审核，作者与指导教师不对误操作承担责任。

@@ -18,3 +18,7 @@ def get_session(session_id: str) -> SessionState:
     if session_id not in _sessions:
         _sessions[session_id] = SessionState()
     return _sessions[session_id]
+
+
+def reset_session(session_id: str) -> None:
+    _sessions.pop(session_id, None)

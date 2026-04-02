@@ -39,7 +39,21 @@
       margin: 0;
       font-size: 1.1rem;
       font-weight: 600;
+      flex: 1;
+      min-width: 200px;
     }
+    header .links {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+    header .links a {
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 0.8rem;
+    }
+    header .links a:hover { text-decoration: underline; }
     .badge {
       font-size: 0.75rem;
       padding: 0.2rem 0.5rem;
@@ -130,7 +144,10 @@
     }
     button.primary { background: var(--accent); color: #fff; }
     button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.secondary { background: var(--border); color: var(--text); }
+    button.secondary:hover { filter: brightness(1.1); }
     button.danger { background: #c94c4c; color: #fff; }
+    .aside-btns { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.25rem; }
     aside {
       padding: 1rem;
       overflow-y: auto;
@@ -163,6 +180,10 @@
   <header>
     <h1>大语言模型增强的网络配置助手</h1>
     <span id="health-badges"></span>
+    <nav class="links">
+      <a href="/docs" target="_blank" rel="noopener">Swagger API</a>
+      <a href="/api/health" target="_blank" rel="noopener">健康检查 JSON</a>
+    </nav>
   </header>
   <main>
     <div id="chat-panel">
@@ -178,12 +199,16 @@
       <input type="text" id="sid" value="demo" />
       <h2>最近一次生成的命令</h2>
       <pre id="cmds">（发送配置类问题后出现）</pre>
+      <div class="aside-btns">
+        <button class="secondary" type="button" id="copy-cmd">复制命令</button>
+        <button class="secondary" type="button" id="reset-sess">清空会话</button>
+      </div>
       <div class="chk">
         <input type="checkbox" id="confirm-exec" />
         <label for="confirm-exec" style="margin:0">我已确认在实验环境执行</label>
       </div>
       <button class="danger" id="exec" type="button">SSH 下发（需 .env 与确认）</button>
-      <p class="meta" style="margin-top:0.75rem">高危命令会被后端拒绝。首次使用请先运行 <code>python scripts/ingest_knowledge.py</code>。</p>
+      <p class="meta" style="margin-top:0.75rem">高危命令会被后端拒绝。使用说明见项目根目录 <strong>README.md</strong>。首次请先 <code>python scripts/ingest_knowledge.py</code>。</p>
     </aside>
   </main>
   <script>
@@ -231,6 +256,7 @@
       appendMsg("user", text);
       const btn = document.getElementById("send");
       btn.disabled = true;
+      btn.textContent = "处理中…";
       try {
         const r = await fetch(API + "/api/chat", {
           method: "POST",
@@ -254,12 +280,40 @@
         appendMsg("bot", "请求失败: " + e);
       } finally {
         btn.disabled = false;
+        btn.textContent = "发送";
       }
     }
 
     document.getElementById("send").addEventListener("click", send);
     inputEl.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
+    });
+
+    document.getElementById("copy-cmd").addEventListener("click", async () => {
+      const t = cmdsEl.textContent || "";
+      if (!t || t.includes("（")) {
+        alert("暂无可复制命令。");
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(lastCommands.length ? lastCommands.join("\n") : t);
+        appendMsg("bot", "已复制到剪贴板。", "");
+      } catch {
+        alert("复制失败，请手动选择复制。");
+      }
+    });
+
+    document.getElementById("reset-sess").addEventListener("click", async () => {
+      const sid = sidEl.value.trim() || "default";
+      try {
+        await fetch(API + "/api/session/" + encodeURIComponent(sid) + "/reset", { method: "POST" });
+        messagesEl.innerHTML = "";
+        lastCommands = [];
+        cmdsEl.textContent = "（已清空）";
+        appendMsg("bot", "会话已重置，可重新开始对话。", "");
+      } catch (e) {
+        alert("重置失败: " + e);
+      }
     });
 
     document.getElementById("exec").addEventListener("click", async () => {
