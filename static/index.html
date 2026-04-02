@@ -242,7 +242,8 @@
         const parts = [];
         parts.push(`<span class="badge ${d.llm_configured ? "ok" : "warn"}">LLM ${d.llm_configured ? "已配置" : "未配置"}</span>`);
         parts.push(`<span class="badge ${d.ssh_configured ? "ok" : ""}">SSH ${d.ssh_configured ? "已配置" : "未配置"}</span>`);
-        parts.push(`<span class="badge">RAG ${d.rag_chunks || 0} 条</span>`);
+        parts.push(`<span class="badge">RAG ${d.rag_chunks || 0} 条 / TopK${d.rag_top_k ?? 3}</span>`);
+        if (d.llm_fast_mode) parts.push(`<span class="badge ok">快速模式</span>`);
         el.innerHTML = parts.join(" ");
       } catch {
         el.innerHTML = '<span class="badge warn">无法连接后端</span>';

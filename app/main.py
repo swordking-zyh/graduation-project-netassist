@@ -20,7 +20,8 @@ from app.services.command_validator import validate_commands
 from app.services.echo_verify import analyze_comware_output, diagnose_failure
 from app.services.knowledge_graph import get_full_graph
 from app.services.pipeline import run_chat_turn
-from app.services.rag_service import rag_chunk_count
+from app.services.llm_client import close_http_client
+from app.services.rag_service import rag_chunk_count, retrieve
 from app.services.session_store import get_session, reset_session
 from app.services.ssh_executor import execute_on_device
 
@@ -28,7 +29,12 @@ from app.services.ssh_executor import execute_on_device
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    try:
+        await asyncio.to_thread(retrieve, "__warmup__", 1)
+    except Exception:
+        pass
     yield
+    await close_http_client()
 
 
 app = FastAPI(
@@ -81,6 +87,8 @@ async def health():
         "version": "1.0.0",
         "llm_configured": has_llm,
         "llm_domestic_endpoint_hint": domestic,
+        "llm_fast_mode": settings.llm_fast_mode,
+        "rag_top_k": settings.rag_top_k,
         "ssh_configured": has_ssh,
         "rag_chunks": chunks,
         "audit_db": settings.audit_db_path,

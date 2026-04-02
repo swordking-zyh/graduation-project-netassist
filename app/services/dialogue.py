@@ -89,3 +89,61 @@ async def synthesize_commands(
         if isinstance(data.get("verify_suggestions"), list)
         else [],
     }
+
+
+COMBINED_SYSTEM = """你是 H3C Comware V7 交换机运维助手，在一次回复中完成「意图、填槽、命令或自然语言回答」。
+根据对话历史、用户最新一句、以及 document_excerpts（检索到的文档片段），只输出 JSON（不要 markdown），字段：
+- intent: vlan_config | interface_ip | acl_config | route_static | query_status | general_help | unknown
+- slots: 对象，如 vlan_id, interface, ip, mask, acl_number 等，无则 {}
+- needs_clarification: 布尔，缺关键信息无法生成配置时为 true
+- clarification_question: 缺参追问，否则 ""
+- reply_text: intent 为 general_help、query_status、unknown 时的中文直接回答；配置类可为 ""
+- commands: 配置类且不缺参时的 CLI 命令字符串数组；每条一条命令，用 system-view；问答类为 []
+- explanation: 配置类中文说明；可空
+- verify_suggestions: 建议的 display 验证命令数组
+
+规则：禁止随意 reboot、reset saved-configuration、delete flash；尽量贴合 document_excerpts；摘录为空时说明不确定性。"""
+
+
+async def combined_turn(user_message: str, state: SessionState, rag_text: str) -> dict[str, Any]:
+    """单次 LLM：理解 +（可选）生成，降低往返延迟。"""
+    hist = state.history[-8:]
+    lines = []
+    for m in hist:
+        role = m.get("role", "user")
+        content = m.get("content", "")
+        lines.append(f"{role}: {content}")
+    context = "\n".join(lines)
+    slots_hint = json.dumps(state.slots, ensure_ascii=False) if state.slots else "{}"
+    user_block = (
+        f"当前已收集槽位: {slots_hint}\n\n对话:\n{context}\n\n"
+        f"document_excerpts:\n{rag_text or '（无）'}"
+    )
+    raw = await chat_completion(
+        [
+            {"role": "system", "content": COMBINED_SYSTEM},
+            {"role": "user", "content": user_block},
+        ],
+        temperature=0.15,
+    )
+    data = parse_json_object(raw)
+    intent = str(data.get("intent", "unknown"))
+    slots = data.get("slots") if isinstance(data.get("slots"), dict) else {}
+    needs = bool(data.get("needs_clarification", False))
+    q = str(data.get("clarification_question", "") or "")
+    reply_text = str(data.get("reply_text", "") or "")
+    cmds = data.get("commands")
+    if not isinstance(cmds, list):
+        cmds = []
+    cmds = [str(c).strip() for c in cmds if str(c).strip()]
+    verify = data.get("verify_suggestions") if isinstance(data.get("verify_suggestions"), list) else []
+    return {
+        "intent": intent,
+        "slots": slots,
+        "needs_clarification": needs,
+        "clarification_question": q,
+        "reply_text": reply_text,
+        "commands": cmds,
+        "explanation": str(data.get("explanation", "")),
+        "verify_suggestions": [str(v).strip() for v in verify if str(v).strip()],
+    }

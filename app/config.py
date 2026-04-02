@@ -26,9 +26,15 @@ class Settings(BaseSettings):
     chroma_path: str = str(ROOT / "data" / "chroma_db")
     knowledge_dir: str = str(ROOT / "data" / "knowledge")
     rag_collection: str = "h3c_comware_v7"
-    rag_top_k: int = 5
+    # 检索条数越少越快，一般 3～5
+    rag_top_k: int = 3
 
     embedding_model: str = "paraphrase-multilingual-MiniLM-L12-v2"
+
+    # 性能：复用连接见 llm_client；True 时「理解+生成」合并为 1 次 LLM 调用（约省一半往返）
+    llm_fast_mode: bool = False
+    # 限制输出 token，0 表示不限制；设为 2048～4096 可略加快尾段生成
+    llm_max_tokens: int = 0
 
     # 审计与设备元数据（论文「可审计 / 版本适配」）
     audit_db_path: str = str(ROOT / "data" / "audit.db")

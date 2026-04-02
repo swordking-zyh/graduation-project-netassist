@@ -1,14 +1,17 @@
-# 在项目根目录「毕业设计」下运行:  .\run.ps1
-# 使用说明见 README.md
+# Run from project root: .\run.ps1
+# See README.md for setup.
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
-if (-not (Test-Path ".venv\Scripts\Activate.ps1")) {
-    Write-Host "请先创建虚拟环境并安装依赖，详见 README.md「安装与启动」。"
+
+$activate = Join-Path $PSScriptRoot ".venv\Scripts\Activate.ps1"
+if (-not (Test-Path $activate)) {
+    Write-Host "Virtual env missing. Create it first:"
     Write-Host "  python -m venv .venv"
     Write-Host "  .\.venv\Scripts\Activate.ps1"
     Write-Host "  pip install -r requirements.txt"
     exit 1
 }
+
 $env:PYTHONPATH = (Get-Location).Path
-& .\.venv\Scripts\Activate.ps1
+& $activate
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000

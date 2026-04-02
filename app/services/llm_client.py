@@ -5,6 +5,25 @@ import httpx
 
 from app.config import settings
 
+_http_client: httpx.AsyncClient | None = None
+
+
+def get_http_client() -> httpx.AsyncClient:
+    global _http_client
+    if _http_client is None:
+        _http_client = httpx.AsyncClient(
+            timeout=httpx.Timeout(120.0, connect=20.0),
+            limits=httpx.Limits(max_keepalive_connections=8, max_connections=16),
+        )
+    return _http_client
+
+
+async def close_http_client() -> None:
+    global _http_client
+    if _http_client is not None:
+        await _http_client.aclose()
+        _http_client = None
+
 
 async def chat_completion(
     messages: list[dict[str, str]],
@@ -21,17 +40,19 @@ async def chat_completion(
         "messages": messages,
         "temperature": temperature,
     }
+    if settings.llm_max_tokens and settings.llm_max_tokens > 0:
+        body["max_tokens"] = settings.llm_max_tokens
     if response_format:
         body["response_format"] = response_format
     headers = {
         "Authorization": f"Bearer {settings.llm_api_key}",
         "Content-Type": "application/json",
     }
+    client = get_http_client()
     try:
-        async with httpx.AsyncClient(timeout=120.0) as client:
-            r = await client.post(url, json=body, headers=headers)
-            r.raise_for_status()
-            data = r.json()
+        r = await client.post(url, json=body, headers=headers)
+        r.raise_for_status()
+        data = r.json()
     except httpx.HTTPStatusError as e:
         detail = ""
         try:
