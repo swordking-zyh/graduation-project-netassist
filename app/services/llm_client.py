@@ -1,0 +1,61 @@
+import json
+from typing import Any
+
+import httpx
+
+from app.config import settings
+
+
+async def chat_completion(
+    messages: list[dict[str, str]],
+    temperature: float = 0.2,
+    response_format: dict[str, Any] | None = None,
+) -> str:
+    if not settings.llm_api_key:
+        raise RuntimeError(
+            "未配置 LLM_API_KEY。请复制 .env.example 为 .env 并填写大模型密钥与接口地址。"
+        )
+    url = settings.llm_base_url.rstrip("/") + "/chat/completions"
+    body: dict[str, Any] = {
+        "model": settings.llm_model,
+        "messages": messages,
+        "temperature": temperature,
+    }
+    if response_format:
+        body["response_format"] = response_format
+    headers = {
+        "Authorization": f"Bearer {settings.llm_api_key}",
+        "Content-Type": "application/json",
+    }
+    try:
+        async with httpx.AsyncClient(timeout=120.0) as client:
+            r = await client.post(url, json=body, headers=headers)
+            r.raise_for_status()
+            data = r.json()
+    except httpx.HTTPStatusError as e:
+        detail = ""
+        try:
+            detail = e.response.text[:500]
+        except Exception:
+            pass
+        raise RuntimeError(
+            f"LLM API 返回错误 HTTP {e.response.status_code}。请检查 LLM_BASE_URL、LLM_MODEL 与密钥。{detail}"
+        ) from e
+    except httpx.RequestError as e:
+        raise RuntimeError(f"无法连接 LLM 服务: {e}") from e
+    return data["choices"][0]["message"]["content"]
+
+
+def parse_json_object(text: str) -> dict[str, Any]:
+    text = text.strip()
+    if text.startswith("```"):
+        lines = text.split("\n")
+        if lines[0].startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        text = "\n".join(lines)
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as e:
+        raise ValueError(f"模型返回非合法 JSON，请调整提示词或重试。原始片段: {text[:400]}…") from e

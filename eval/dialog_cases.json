@@ -1,0 +1,30 @@
+{
+  "description": "论文实验用对话样例（可扩展；人工或脚本标注意图/命令是否可用）",
+  "cases": [
+    {
+      "id": "vlan-1",
+      "message": "帮我把 GigabitEthernet1/0/1 配成 Access 口并加入 VLAN 10",
+      "expect_intent": "vlan_config"
+    },
+    {
+      "id": "vlan-2",
+      "message": "新建 VLAN 20，名字叫 lab20",
+      "expect_intent": "vlan_config"
+    },
+    {
+      "id": "ip-1",
+      "message": "给 Vlan-interface10 配网关地址 192.168.10.1 掩码 255.255.255.0",
+      "expect_intent": "interface_ip"
+    },
+    {
+      "id": "acl-1",
+      "message": "用高级 ACL 3000 允许 192.168.10.0/24 访问 192.168.20.0/24，并应用到 GE1/0/1 入方向",
+      "expect_intent": "acl_config"
+    },
+    {
+      "id": "query-1",
+      "message": "怎么查看当前 VLAN 和端口状态？",
+      "expect_intent": "query_status"
+    }
+  ]
+}
