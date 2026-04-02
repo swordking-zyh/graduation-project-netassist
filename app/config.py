@@ -13,8 +13,9 @@ class Settings(BaseSettings):
     )
 
     llm_api_key: str = ""
-    llm_base_url: str = "https://api.openai.com/v1"
-    llm_model: str = "gpt-4o-mini"
+    # 默认指向阿里云百炼「OpenAI 兼容」北京端点；可通过 .env 改为智谱、DeepSeek、火山等
+    llm_base_url: str = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+    llm_model: str = "qwen-plus"
 
     ssh_host: str = ""
     ssh_port: int = 22

@@ -64,10 +64,23 @@ async def health():
     has_llm = bool(settings.llm_api_key)
     has_ssh = bool(settings.ssh_host and settings.ssh_username)
     chunks = rag_chunk_count()
+    base = (settings.llm_base_url or "").lower()
+    domestic = any(
+        x in base
+        for x in (
+            "aliyuncs.com",
+            "bigmodel.cn",
+            "deepseek.com",
+            "volces.com",
+            "baidu.com",
+            "tencentcloud.com",
+        )
+    )
     return {
         "ok": True,
         "version": "1.0.0",
         "llm_configured": has_llm,
+        "llm_domestic_endpoint_hint": domestic,
         "ssh_configured": has_ssh,
         "rag_chunks": chunks,
         "audit_db": settings.audit_db_path,

@@ -51,7 +51,7 @@ copy .env.example .env
 notepad .env
 ```
 
-编辑 `.env`：至少填写 **`LLM_API_KEY`**，并按你所用的平台设置 **`LLM_BASE_URL`** 与 **`LLM_MODEL`**（见第四节）。
+编辑 `.env`：**至少填写 `LLM_API_KEY`**。仓库**默认按国内阿里云百炼（通义千问）兼容接口**写好 `LLM_BASE_URL` / `LLM_MODEL`；若用智谱、DeepSeek、火山等，请整段替换为对应值。详见 **[docs/国内大模型对接.md](docs/国内大模型对接.md)**。
 
 **构建向量库（必做，首次或更换 `data/knowledge/` 后）：**
 
@@ -152,14 +152,22 @@ python scripts\run_eval.py --json-out eval\last_run.json
 | `COMWARE_VERSION_HINT` | （可选）如 `V7`，写入规则提示 |
 | `SENTENCE_TRANSFORMERS_HOME` | （可选）本地嵌入模型缓存目录 |
 
-### 常见平台配置示例（仅供参考，以各平台最新文档为准）
+### 国内大模型（推荐，与代码默认一致）
 
-- **OpenAI 官方**：`LLM_BASE_URL=https://api.openai.com/v1`
-- **阿里云通义（OpenAI 兼容模式）**：在控制台查看「兼容 OpenAI」的 base URL，填入 `LLM_BASE_URL`，模型名填对应 `qwen-...`
-- **智谱 GLM**：使用其 OpenAI 兼容 base URL 与 `glm-4` 等模型名
-- **DeepSeek**：`https://api.deepseek.com/v1` 与 `deepseek-chat` 等
+| 厂商 | 典型 `LLM_BASE_URL` | 典型 `LLM_MODEL`（以控制台为准） |
+|------|---------------------|----------------------------------|
+| **阿里云百炼 · 通义** | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen-plus`、`qwen-turbo`、`qwen-max` 等 |
+| **DeepSeek** | `https://api.deepseek.com/v1` | `deepseek-chat` |
+| **智谱 GLM** | `https://open.bigmodel.cn/api/paas/v4` | `glm-4-flash`、`glm-4` |
+| **火山方舟（豆包等）** | `https://ark.cn-beijing.volces.com/api/v3` | 接入点 ID `ep-xxx` |
 
-若返回 HTTP 401/404，请核对 **URL 是否含 `/v1`**、**模型名** 与 **密钥** 是否属于同一区域/产品。
+**详细步骤与排错**：**[docs/国内大模型对接.md](docs/国内大模型对接.md)**。
+
+### 境外 OpenAI（可选）
+
+- `LLM_BASE_URL=https://api.openai.com/v1`，`LLM_MODEL` 如 `gpt-4o-mini`（需网络与账号可达）。
+
+若返回 HTTP 401/404：核对 **是否为「OpenAI 兼容」文档中的 Base URL**（程序会自动拼 `/chat/completions`，**不要**在 Base 里重复写该路径）、**模型名与密钥是否同一产品**。
 
 ---
 
@@ -238,7 +246,7 @@ git config user.email "你的邮箱@example.com"
 建议向学校提交的压缩包内包含：
 
 - **全部源代码**（不含 `.env`、`data/chroma_db/`、`data/audit.db`、`.venv/`）。
-- **`README.md`（本文件）**、`docs/项目管理与系统设计.md`、开题/论文 PDF（若允许）。
+- **`README.md`（本文件）**、`docs/项目管理与系统设计.md`、**`docs/国内大模型对接.md`**、开题/论文 PDF（若允许）。
 - **`eval/dialog_cases.json`** 及你跑评测生成的 **`eval/last_run.json`**（若已运行 `run_eval.py --json-out`）。
 
 审阅人可按 README **重建环境**：复制 `.env.example` → `.env`、安装依赖、`ingest_knowledge.py`、启动 `uvicorn` 复现。

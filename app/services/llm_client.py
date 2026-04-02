@@ -43,7 +43,32 @@ async def chat_completion(
         ) from e
     except httpx.RequestError as e:
         raise RuntimeError(f"无法连接 LLM 服务: {e}") from e
-    return data["choices"][0]["message"]["content"]
+    return _extract_content(data)
+
+
+def _extract_content(data: dict[str, Any]) -> str:
+    """兼容 OpenAI 格式；国内部分平台字段略异时尽量兜底。"""
+    err = data.get("error")
+    if isinstance(err, dict) and err.get("message"):
+        raise RuntimeError(f"LLM 业务错误: {err.get('message')}")
+    choices = data.get("choices")
+    if not choices:
+        raise RuntimeError(f"LLM 返回缺少 choices，请核对 Base URL 是否为「OpenAI 兼容」地址。原始: {str(data)[:400]}")
+    msg = choices[0].get("message") or {}
+    content = msg.get("content")
+    if content is None and isinstance(msg.get("reasoning_content"), str):
+        content = msg.get("reasoning_content")
+    if content is None:
+        raise RuntimeError(f"LLM 返回无 content。原始: {str(choices[0])[:400]}")
+    if isinstance(content, list):
+        parts: list[str] = []
+        for block in content:
+            if isinstance(block, dict) and block.get("text"):
+                parts.append(str(block["text"]))
+            elif isinstance(block, str):
+                parts.append(block)
+        return "".join(parts) if parts else str(content)
+    return str(content)
 
 
 def parse_json_object(text: str) -> dict[str, Any]:
