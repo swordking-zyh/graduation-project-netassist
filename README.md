@@ -14,6 +14,13 @@ cd graduation-project-netassist
 系统: 意图识别 → RAG检索 → 命令合成 → 规则校验 → [可选SSH下发] → 回显判定
 ```
 
+## 项目特色
+
+- **面向 H3C Comware V7 的专用配置助手**：覆盖 VLAN、接口 IP、ACL、静态路由、QoS、组播、IPv6、IRF、Telemetry、状态查询和概念帮助等典型运维意图。
+- **RAG + 规则引擎约束命令生成**：内置 18 份 H3C 知识库 Markdown，启动时自动构建 Chroma 向量库，生成命令前会引用领域片段并执行高危命令、依赖关系和厂商风格校验。
+- **安全可控的下发闭环**：提示注入预扫描、JSON 结构约束、黑名单校验、人工确认、Netmiko SSH 下发、回显语义判定和失败诊断串联成完整链路。
+- **可审计、可复现实验原型**：对话和执行记录写入 SQLite，并通过 SHA-256 哈希链保护完整性；项目包含评测集、冒烟脚本、单元测试和一键启动脚本，方便答辩演示或二次开发。
+
 ---
 
 ## 一、一键启动（推荐）
@@ -87,7 +94,7 @@ quit
 
 | 参数 | 说明 | 默认值 |
 |------|------|--------|
-| `LLM_FAST_MODE` | 合并理解+生成为 1 次调用 | `true` |
+| `LLM_FAST_MODE` | 合并理解+生成为 1 次调用 | `false` |
 | `LLM_MAX_TOKENS` | 限制输出长度 | `3072` |
 | `RAG_TOP_K` | 检索片段数 | `3` |
 | `SESSION_TTL_HOURS` | 会话过期时间 | `2` |
@@ -157,7 +164,7 @@ quit
 |------|------|------|
 | Web 框架 | FastAPI + Uvicorn | 异步路由，自动 Swagger 文档 |
 | 大语言模型 | OpenAI 兼容 API | 通义、DeepSeek、智谱等均可 |
-| 向量数据库 | Chroma 持久化 | 本地存储，13 文档 90 切片 |
+| 向量数据库 | Chroma 持久化 | 本地存储，18 文档 153 切片 |
 | 文本嵌入 | Sentence-BERT | `paraphrase-multilingual-MiniLM-L12-v2`（384 维） |
 | SSH 执行 | Netmiko | `hp_comware` 设备类型，配置/查询自动分段 |
 | 审计日志 | SQLite WAL | 线程安全连接池，统计与导出接口 |
@@ -168,7 +175,7 @@ quit
 
 ## 五、知识库管理
 
-知识库位于 `data/knowledge/`，当前包含 13 个 Markdown 文件（90 个向量切片）：
+知识库位于 `data/knowledge/`，当前包含 18 个 Markdown 文件（按默认切分参数生成 153 个向量切片）：
 
 | 文件 | 覆盖场景 |
 |------|----------|
@@ -184,6 +191,11 @@ quit
 | `h3c_link_aggregation.md` | 静态/LACP 聚合、负载均衡、端口镜像 |
 | `h3c_port_security.md` | 端口安全、MAC 限制、AAA 本地/RADIUS 认证 |
 | `h3c_nat_config.md` | Easy IP、动态 NAT、静态 NAT、NAT Server 端口映射 |
+| `h3c_ipv6.md` | IPv6 地址、IPv6 默认路由、OSPFv3 等 |
+| `h3c_irf.md` | IRF 成员、IRF-Port 绑定、激活与重启提示 |
+| `h3c_multicast.md` | 组播路由、PIM、IGMP 与 RP 配置 |
+| `h3c_qos.md` | QoS Classifier/Behavior/Policy、CAR 限速 |
+| `h3c_telemetry.md` | Telemetry 订阅、Sensor Group、gRPC Dial-out |
 | `h3c_troubleshooting.md` | 常见故障排查流程（端口/VLAN/Trunk/DHCP/SSH） |
 
 **扩充方法**：在 `data/knowledge/` 下新增 `.md` 文件，然后双击 `重建知识库.bat`。
@@ -204,6 +216,16 @@ python scripts/run_eval.py --json-out eval/last_run.json
 ```
 
 输出指标：意图识别准确率（全局 + 按类别）、追问触发准确率、命令生成率、平均响应时间。
+
+快速自检：
+
+```powershell
+# 不下发真实设备，用于检查关键流水线、提示注入扫描与审计链
+python scripts/smoke_test.py
+
+# 单元测试
+python -m pytest
+```
 
 ---
 
@@ -257,7 +279,7 @@ python scripts/run_eval.py --json-out eval/last_run.json
 │
 ├── static/index.html           # Web 前端
 ├── data/
-│   ├── knowledge/              # RAG 源文件（13 个 .md）
+│   ├── knowledge/              # RAG 源文件（18 个 .md）
 │   ├── knowledge_graph.json    # 知识图谱定义
 │   ├── chroma_db/              # 向量库（自动生成）
 │   └── audit.db                # 审计库（自动生成）
@@ -304,7 +326,8 @@ A: 首次需下载嵌入模型（约 100MB），后续使用缓存。可设 `SEN
 
 ```powershell
 # 1. 进入项目目录
-cd c:\毕业论文\毕业设计
+git clone https://github.com/swordking-zyh/graduation-project-netassist.git
+cd graduation-project-netassist
 
 # 2. 创建虚拟环境并安装依赖
 python -m venv .venv

@@ -8,3 +8,5 @@ chromadb>=0.4.22
 langchain-text-splitters>=0.2.0
 netmiko>=4.3.0
 sentence-transformers>=2.3.0
+pytest>=8.0.0
+pyinstaller>=6.0.0
