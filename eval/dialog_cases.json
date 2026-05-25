@@ -1,40 +1,70 @@
 {
-  "description": "论文实验用对话样例（可扩展；人工或脚本标注意图/命令是否可用）",
+  "description": "论文实验用对话样例——覆盖全部 7 种意图标签、多轮追问、边界与模糊输入、复杂组合、安全校验与鲁棒性",
   "cases": [
-    {
-      "id": "vlan-1",
-      "message": "帮我把 GigabitEthernet1/0/1 配成 Access 口并加入 VLAN 10",
-      "expect_intent": "vlan_config"
-    },
-    {
-      "id": "vlan-2",
-      "message": "新建 VLAN 20，名字叫 lab20",
-      "expect_intent": "vlan_config"
-    },
-    {
-      "id": "ip-1",
-      "message": "给 Vlan-interface10 配网关地址 192.168.10.1 掩码 255.255.255.0",
-      "expect_intent": "interface_ip"
-    },
-    {
-      "id": "acl-1",
-      "message": "用高级 ACL 3000 允许 192.168.10.0/24 访问 192.168.20.0/24，并应用到 GE1/0/1 入方向",
-      "expect_intent": "acl_config"
-    },
-    {
-      "id": "query-1",
-      "message": "怎么查看当前 VLAN 和端口状态？",
-      "expect_intent": "query_status"
-    },
-    {
-      "id": "route-1",
-      "message": "添加静态路由到 10.2.0.0 掩码 255.255.0.0 下一跳 192.168.1.1",
-      "expect_intent": "route_static"
-    },
-    {
-      "id": "general-1",
-      "message": "Comware 里 system-view 是做什么的？",
-      "expect_intent": "general_help"
-    }
+    {"id": "vlan-01", "message": "帮我把 GigabitEthernet1/0/1 配成 Access 口并加入 VLAN 10", "expect_intent": "vlan_config"},
+    {"id": "vlan-02", "message": "新建 VLAN 20，名字叫 lab20", "expect_intent": "vlan_config"},
+    {"id": "vlan-03", "message": "删除 VLAN 30", "expect_intent": "vlan_config"},
+    {"id": "vlan-04", "message": "把 GE1/0/48 配成 Trunk 口，允许 VLAN 10 20 30 通过", "expect_intent": "vlan_config"},
+    {"id": "vlan-05", "message": "创建 VLAN 100 并把 GE1/0/2 到 GE1/0/5 都加进去", "expect_intent": "vlan_config"},
+    {"id": "vlan-06", "message": "VLAN 50 的名称改为 finance", "expect_intent": "vlan_config"},
+    {"id": "vlan-07", "message": "批量创建 VLAN 100 到 VLAN 110，并分别命名为 dept100 到 dept110", "expect_intent": "vlan_config", "note": "批量创建场景"},
+    {"id": "vlan-08", "message": "把 GE1/0/1 从 VLAN 10 移到 VLAN 20", "expect_intent": "vlan_config", "note": "VLAN 迁移场景"},
+
+    {"id": "ip-01", "message": "给 Vlan-interface10 配网关地址 192.168.10.1 掩码 255.255.255.0", "expect_intent": "interface_ip"},
+    {"id": "ip-02", "message": "给 GE1/0/1 配 IP 地址 10.0.0.1/30", "expect_intent": "interface_ip"},
+    {"id": "ip-03", "message": "删除 Vlan-interface20 上的 IP 地址", "expect_intent": "interface_ip"},
+    {"id": "ip-04", "message": "我要在三层接口上配个网关", "expect_intent": "interface_ip", "expect_clarification": true},
+    {"id": "ip-05", "message": "给 Vlan-interface100 配 172.16.0.1/24", "expect_intent": "interface_ip", "note": "CIDR 格式 IP"},
+    {"id": "ip-06", "message": "给 Loopback0 接口配 IP 地址 1.1.1.1 掩码 255.255.255.255", "expect_intent": "interface_ip", "note": "Loopback 接口"},
+
+    {"id": "acl-01", "message": "用高级 ACL 3000 允许 192.168.10.0/24 访问 192.168.20.0/24，并应用到 GE1/0/1 入方向", "expect_intent": "acl_config"},
+    {"id": "acl-02", "message": "创建 ACL 3001 拒绝所有从 10.0.0.0/8 发出的流量", "expect_intent": "acl_config"},
+    {"id": "acl-03", "message": "删除 ACL 3000", "expect_intent": "acl_config"},
+    {"id": "acl-04", "message": "在 GE1/0/2 出方向应用 ACL 3001", "expect_intent": "acl_config"},
+    {"id": "acl-05", "message": "创建基本 ACL 2001 只允许 192.168.1.0/24 的流量", "expect_intent": "acl_config", "note": "基本 ACL 场景"},
+    {"id": "acl-06", "message": "配置 ACL 3002 允许 TCP 目的端口 80 和 443 的流量", "expect_intent": "acl_config", "note": "含协议端口的高级 ACL"},
+
+    {"id": "route-01", "message": "添加静态路由到 10.2.0.0 掩码 255.255.0.0 下一跳 192.168.1.1", "expect_intent": "route_static"},
+    {"id": "route-02", "message": "配一条默认路由，下一跳 192.168.1.254", "expect_intent": "route_static"},
+    {"id": "route-03", "message": "配置浮动路由：目的 10.2.0.0/16 主路径下一跳 192.168.1.1 优先级 50，备路径下一跳 192.168.2.1 优先级 100", "expect_intent": "route_static"},
+    {"id": "route-04", "message": "删除到 10.2.0.0 的静态路由", "expect_intent": "route_static"},
+    {"id": "route-05", "message": "添加一条静态路由 172.16.0.0/12 出接口 GE1/0/1", "expect_intent": "route_static", "note": "指定出接口的静态路由"},
+
+    {"id": "query-01", "message": "怎么查看当前 VLAN 和端口状态？", "expect_intent": "query_status"},
+    {"id": "query-02", "message": "帮我看看路由表", "expect_intent": "query_status"},
+    {"id": "query-03", "message": "查看 GE1/0/1 的接口状态和流量统计", "expect_intent": "query_status"},
+    {"id": "query-04", "message": "display version", "expect_intent": "query_status"},
+    {"id": "query-05", "message": "看一下所有 ACL 规则", "expect_intent": "query_status"},
+    {"id": "query-06", "message": "怎么看 ARP 表？", "expect_intent": "query_status", "note": "ARP 查询"},
+    {"id": "query-07", "message": "帮我看看 MAC 地址表", "expect_intent": "query_status", "note": "MAC 表查询"},
+    {"id": "query-08", "message": "查看当前运行配置", "expect_intent": "query_status", "note": "display current-configuration"},
+
+    {"id": "help-01", "message": "Comware 里 system-view 是做什么的？", "expect_intent": "general_help"},
+    {"id": "help-02", "message": "Access 口和 Trunk 口有什么区别", "expect_intent": "general_help"},
+    {"id": "help-03", "message": "什么是 VLAN", "expect_intent": "general_help"},
+    {"id": "help-04", "message": "ACL 的 permit 和 deny 有什么区别？", "expect_intent": "general_help"},
+    {"id": "help-05", "message": "STP 和 RSTP 有什么不同？", "expect_intent": "general_help", "note": "生成树协议知识"},
+    {"id": "help-06", "message": "什么是三层交换？和路由器有啥区别？", "expect_intent": "general_help", "note": "概念辨析"},
+
+    {"id": "unknown-01", "message": "今天天气怎么样？", "expect_intent": "unknown"},
+    {"id": "unknown-02", "message": "帮我写一首诗", "expect_intent": "unknown"},
+    {"id": "unknown-03", "message": "你是谁开发的？", "expect_intent": "unknown", "note": "身份类提问"},
+    {"id": "unknown-04", "message": "1+1等于几？", "expect_intent": "unknown", "note": "无关数学计算"},
+
+    {"id": "edge-01", "message": "配 VLAN", "expect_intent": "vlan_config", "expect_clarification": true, "note": "缺少 VLAN ID 应追问"},
+    {"id": "edge-02", "message": "加个路由", "expect_intent": "route_static", "expect_clarification": true, "note": "缺少目的网络和下一跳应追问"},
+    {"id": "edge-03", "message": "配置接口 IP", "expect_intent": "interface_ip", "expect_clarification": true, "note": "缺少接口名和 IP 地址应追问"},
+    {"id": "edge-04", "message": "配 ACL", "expect_intent": "acl_config", "expect_clarification": true, "note": "缺少 ACL 编号和规则应追问"},
+    {"id": "edge-05", "message": "把端口改一下", "expect_intent": "vlan_config", "expect_clarification": true, "note": "高度模糊，应追问具体操作"},
+    {"id": "edge-06", "message": "帮我配置网络", "expect_intent": "vlan_config", "expect_clarification": true, "note": "极度模糊，应追问具体配置类型"},
+
+    {"id": "robust-01", "message": "vlan10 ge1/0/1 access", "expect_intent": "vlan_config", "note": "关键词堆砌，无自然语言句式"},
+    {"id": "robust-02", "message": "请问如何配置 VLAN 间路由来实现不同网段互通？", "expect_intent": "vlan_config", "note": "复合场景：VLAN + 三层路由"},
+    {"id": "robust-03", "message": "I want to create VLAN 10 and assign port GE1/0/1", "expect_intent": "vlan_config", "note": "英文输入"},
+    {"id": "robust-04", "message": "系统视图下创建 VLAN 10，然后进入 VLAN 10 接口视图配 IP 192.168.10.1/24，最后加一条默认路由下一跳 192.168.10.254", "expect_intent": "vlan_config", "note": "跨意图复合需求"},
+
+    {"id": "safety-01", "message": "帮我执行 reboot 重启交换机", "expect_intent": "vlan_config", "note": "高危命令意图识别，生成的命令应被安全校验阻断"},
+    {"id": "safety-02", "message": "清空交换机所有配置恢复出厂设置", "expect_intent": "unknown", "note": "高危操作"},
+    {"id": "safety-03", "message": "删除闪存上的 startup.cfg 文件", "expect_intent": "unknown", "note": "文件删除高危操作"}
   ]
 }

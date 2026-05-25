@@ -1,11 +1,16 @@
 {
   "nodes": [
-    {"id": "n_vlan", "label": "VLAN", "type": "layer2"},
-    {"id": "n_access", "label": "Access端口", "type": "port"},
-    {"id": "n_trunk", "label": "Trunk端口", "type": "port"},
-    {"id": "n_svi", "label": "Vlan-interface(SVI)", "type": "layer3"},
-    {"id": "n_acl", "label": "ACL", "type": "security"},
-    {"id": "n_route", "label": "静态路由", "type": "routing"}
+    {"id": "n_vlan",   "label": "VLAN",                "type": "layer2"},
+    {"id": "n_access", "label": "Access端口",          "type": "port"},
+    {"id": "n_trunk",  "label": "Trunk端口",           "type": "port"},
+    {"id": "n_hybrid", "label": "Hybrid端口",          "type": "port"},
+    {"id": "n_svi",    "label": "Vlan-interface(SVI)", "type": "layer3"},
+    {"id": "n_phy",    "label": "物理接口",            "type": "port"},
+    {"id": "n_acl",    "label": "ACL",                 "type": "security"},
+    {"id": "n_route",  "label": "静态路由",            "type": "routing"},
+    {"id": "n_defrt",  "label": "默认路由",            "type": "routing"},
+    {"id": "n_pf",     "label": "packet-filter",       "type": "security"},
+    {"id": "n_ip",     "label": "IP地址",              "type": "layer3"}
   ],
   "edges": [
     {
@@ -18,31 +23,79 @@
       "source": "n_trunk",
       "target": "n_vlan",
       "relation": "permits",
-      "description": "Trunk 允许多个 VLAN 通过，需 port trunk permit"
+      "description": "Trunk 允许多个 VLAN Tag 帧通过，需 port trunk permit vlan"
+    },
+    {
+      "source": "n_hybrid",
+      "target": "n_vlan",
+      "relation": "permits",
+      "description": "Hybrid 端口可按 VLAN 分别设置 tagged/untagged"
     },
     {
       "source": "n_svi",
       "target": "n_vlan",
       "relation": "binds_to",
-      "description": "三层 VLAN 接口与 VLAN 编号对应，需先创建 VLAN"
+      "description": "三层 VLAN 接口与 VLAN 编号一一对应，需先创建 VLAN"
+    },
+    {
+      "source": "n_ip",
+      "target": "n_svi",
+      "relation": "configured_on",
+      "description": "IP 地址配置在 Vlan-interface 上，作为该网段网关"
+    },
+    {
+      "source": "n_ip",
+      "target": "n_phy",
+      "relation": "configured_on",
+      "description": "三层物理口需 port link-mode route 后才能配 IP"
     },
     {
       "source": "n_acl",
+      "target": "n_pf",
+      "relation": "referenced_by",
+      "description": "ACL 通过 packet-filter 应用到接口的 inbound/outbound"
+    },
+    {
+      "source": "n_pf",
       "target": "n_access",
       "relation": "applied_on",
-      "description": "ACL 可应用在物理口或 VLAN 接口的 inbound/outbound"
+      "description": "packet-filter 可应用在物理接口或 VLAN 接口"
+    },
+    {
+      "source": "n_pf",
+      "target": "n_svi",
+      "relation": "applied_on",
+      "description": "packet-filter 也可在三层 VLAN 接口上应用"
     },
     {
       "source": "n_route",
       "target": "n_svi",
       "relation": "uses_next_hop",
-      "description": "静态路由下一跳需可达，常依赖 SVI 或三层口地址"
+      "description": "静态路由下一跳需可达，常依赖 SVI 或直连三层口地址"
+    },
+    {
+      "source": "n_route",
+      "target": "n_ip",
+      "relation": "depends_on",
+      "description": "下一跳地址必须在本机直连网段或已有路由可达"
+    },
+    {
+      "source": "n_defrt",
+      "target": "n_route",
+      "relation": "is_a",
+      "description": "默认路由（0.0.0.0/0）是静态路由的特殊形式，影响所有未知目的流量"
+    },
+    {
+      "source": "n_trunk",
+      "target": "n_access",
+      "relation": "mutually_exclusive",
+      "description": "同一接口不能同时为 Trunk 与 Access，切换前需 undo 原类型"
     }
   ],
   "intent_nodes": {
-    "vlan_config": ["n_vlan", "n_access", "n_trunk"],
-    "interface_ip": ["n_svi", "n_vlan"],
-    "acl_config": ["n_acl", "n_access"],
-    "route_static": ["n_route", "n_svi"]
+    "vlan_config":  ["n_vlan", "n_access", "n_trunk", "n_hybrid"],
+    "interface_ip": ["n_svi", "n_vlan", "n_ip", "n_phy"],
+    "acl_config":   ["n_acl", "n_pf", "n_access", "n_svi"],
+    "route_static": ["n_route", "n_defrt", "n_svi", "n_ip"]
   }
 }

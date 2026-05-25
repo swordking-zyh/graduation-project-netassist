@@ -25,11 +25,14 @@ def intent_topology_hint(intent: str) -> str:
     want = set(d.get("intent_nodes", {}).get(intent, []))
     if not want:
         return ""
-    nodes = {n["id"]: n for n in d.get("nodes", [])}
+    nodes = {n["id"]: n for n in d.get("nodes", []) if "id" in n}
     lines = ["【简化知识图谱 — 与当前意图相关的概念关系】"]
     for e in d.get("edges", []):
-        if e.get("source") in want or e.get("target") in want:
-            sl = nodes.get(e["source"], {}).get("label", e["source"])
-            tl = nodes.get(e["target"], {}).get("label", e["target"])
+        src, tgt = e.get("source"), e.get("target")
+        if not src or not tgt:
+            continue
+        if src in want or tgt in want:
+            sl = nodes.get(src, {}).get("label", src)
+            tl = nodes.get(tgt, {}).get("label", tgt)
             lines.append(f"- {sl} —[{e.get('relation', '')}]→ {tl}：{e.get('description', '')}")
     return "\n".join(lines) if len(lines) > 1 else ""

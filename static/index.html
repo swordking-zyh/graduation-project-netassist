@@ -3,356 +3,1813 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>网络配置智能助手 — 毕业设计</title>
+  <title>NetAssist — 网络配置智能助手</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <style>
+    /* ── 全局变量 ── */
     :root {
-      --bg: #0f1419;
-      --panel: #1a2332;
-      --border: #2d3a4f;
-      --text: #e7edf5;
-      --muted: #8b9cb3;
-      --accent: #3d8bfd;
-      --accent-dim: #2563c7;
-      --warn: #f5a623;
-      --ok: #34c759;
+      --bg:        #0d1117;
+      --surface:   #161b22;
+      --surface2:  #1c2333;
+      --border:    #30363d;
+      --border2:   #21262d;
+      --text:      #e6edf3;
+      --muted:     #7d8590;
+      --accent:    #2f81f7;
+      --accent-dim:#1f6feb;
+      --ok:        #3fb950;
+      --warn:      #d29922;
+      --danger:    #f85149;
+      --purple:    #bc8cff;
+      --teal:      #39c5cf;
+      --font-mono: "Cascadia Code","Fira Code","Consolas","Courier New",monospace;
     }
-    * { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
     body {
-      margin: 0;
-      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-family: "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
       background: var(--bg);
       color: var(--text);
-      min-height: 100vh;
       display: flex;
       flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
     }
-    header {
-      padding: 1rem 1.25rem;
+
+    /* ── 顶栏 ── */
+    #topbar {
+      flex-shrink: 0;
+      height: 52px;
+      background: var(--surface);
       border-bottom: 1px solid var(--border);
-      background: var(--panel);
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
-      gap: 0.75rem;
+      padding: 0 1.25rem;
+      gap: 1rem;
     }
-    header h1 {
-      margin: 0;
-      font-size: 1.1rem;
-      font-weight: 600;
+    #topbar .logo {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-weight: 700;
+      font-size: 0.95rem;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
+    #topbar .logo-icon {
+      width: 28px; height: 28px;
+      background: linear-gradient(135deg, var(--accent), var(--purple));
+      border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px;
+    }
+    #health-strip {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
       flex: 1;
-      min-width: 200px;
+      overflow: hidden;
     }
-    header .links {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      flex-wrap: wrap;
-    }
-    header .links a {
-      color: var(--accent);
-      text-decoration: none;
-      font-size: 0.8rem;
-    }
-    header .links a:hover { text-decoration: underline; }
     .badge {
-      font-size: 0.75rem;
-      padding: 0.2rem 0.5rem;
-      border-radius: 4px;
-      background: var(--border);
+      display: inline-flex; align-items: center; gap: 0.25rem;
+      padding: 0.18rem 0.55rem;
+      border-radius: 20px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      white-space: nowrap;
+      background: var(--surface2);
       color: var(--muted);
+      border: 1px solid var(--border);
     }
-    .badge.ok { background: rgba(52, 199, 89, 0.2); color: var(--ok); }
-    .badge.warn { background: rgba(245, 166, 35, 0.2); color: var(--warn); }
-    main {
+    .badge.ok    { background: rgba(63,185,80,.12); color: var(--ok);     border-color: rgba(63,185,80,.3); }
+    .badge.warn  { background: rgba(210,153,34,.12); color: var(--warn);  border-color: rgba(210,153,34,.3); }
+    .badge.err   { background: rgba(248,81,73,.12);  color: var(--danger); border-color: rgba(248,81,73,.3); }
+    .badge .dot  { width:6px; height:6px; border-radius:50%; background:currentColor; }
+    #topbar-links {
+      display: flex; gap: 0.75rem; flex-shrink: 0;
+    }
+    #topbar-links a {
+      color: var(--muted); text-decoration: none; font-size: 0.78rem;
+      padding: 0.25rem 0.5rem; border-radius: 6px;
+      transition: background 0.15s, color 0.15s;
+    }
+    #topbar-links a:hover { background: var(--surface2); color: var(--text); }
+
+    /* ── 主体三列布局 ── */
+    #app {
       flex: 1;
       display: grid;
-      grid-template-columns: 1fr 320px;
-      max-width: 1200px;
-      width: 100%;
-      margin: 0 auto;
-      gap: 0;
-      min-height: 0;
+      grid-template-columns: 220px 1fr 340px;
+      overflow: hidden;
     }
-    @media (max-width: 900px) {
-      main { grid-template-columns: 1fr; }
-      aside { border-left: none; border-top: 1px solid var(--border); max-height: 240px; }
+    @media (max-width: 1100px) {
+      #app { grid-template-columns: 0 1fr 300px; }
+      #sidebar-left { display: none; }
     }
-    #chat-panel {
+    @media (max-width: 760px) {
+      #app { grid-template-columns: 1fr; }
+      #sidebar-right { display: none; }
+    }
+
+    /* ── 左侧边栏：会话 ── */
+    #sidebar-left {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
       display: flex;
       flex-direction: column;
-      min-height: 420px;
-      border-right: 1px solid var(--border);
+      overflow: hidden;
+    }
+    #sidebar-left .sb-head {
+      padding: 0.75rem 1rem 0.5rem;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .sid-row {
+      padding: 0 0.75rem 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+    .sid-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+    .sid-input-wrap {
+      display: flex;
+      gap: 0.35rem;
+    }
+    #sid {
+      flex: 1;
+      padding: 0.38rem 0.6rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.8rem;
+      font-family: var(--font-mono);
+    }
+    #sid:focus { outline: none; border-color: var(--accent); }
+    .sb-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 0.5rem 0;
+    }
+    .sb-section {
+      padding: 0 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+    .sb-section .sb-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 0.25rem 0;
+    }
+    .option-row {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.3rem 0;
+      cursor: pointer;
+    }
+    .option-row input[type="checkbox"] { accent-color: var(--accent); cursor: pointer; }
+    .option-row label {
+      font-size: 0.78rem;
+      color: var(--text);
+      cursor: pointer;
+      line-height: 1.3;
+    }
+    .tag-warn {
+      font-size: 0.65rem;
+      background: rgba(210,153,34,.18);
+      color: var(--warn);
+      border: 1px solid rgba(210,153,34,.3);
+      border-radius: 3px;
+      padding: 0 0.3rem;
+    }
+    #sidebar-left .sb-bottom {
+      margin-top: auto;
+      padding: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      border-top: 1px solid var(--border);
+    }
+
+    /* ── 中间对话区 ── */
+    #chat-col {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
     }
     #messages {
       flex: 1;
       overflow-y: auto;
-      padding: 1rem;
+      padding: 1.25rem 1rem;
       display: flex;
       flex-direction: column;
-      gap: 0.75rem;
+      gap: 1rem;
+      scroll-behavior: smooth;
     }
-    .msg {
-      max-width: 92%;
-      padding: 0.65rem 0.85rem;
-      border-radius: 10px;
-      line-height: 1.5;
+    #messages::-webkit-scrollbar { width: 5px; }
+    #messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* 消息气泡 */
+    .msg-wrap { display: flex; gap: 0.6rem; max-width: 860px; }
+    .msg-wrap.user { align-self: flex-end; flex-direction: row-reverse; }
+    .msg-wrap.bot  { align-self: flex-start; }
+    .msg-avatar {
+      width: 30px; height: 30px; border-radius: 50%;
+      flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 700;
+    }
+    .msg-wrap.user .msg-avatar { background: var(--accent-dim); color: #fff; }
+    .msg-wrap.bot  .msg-avatar { background: linear-gradient(135deg,var(--accent),var(--purple)); color: #fff; }
+    .msg-body { display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; }
+    .msg-wrap.user .msg-body { align-items: flex-end; }
+
+    .bubble {
+      padding: 0.6rem 0.9rem;
+      border-radius: 12px;
+      line-height: 1.6;
+      font-size: 0.875rem;
+      max-width: 680px;
+      word-break: break-word;
       white-space: pre-wrap;
-      font-size: 0.9rem;
     }
-    .msg.user {
-      align-self: flex-end;
+    .msg-wrap.user .bubble {
       background: var(--accent-dim);
       color: #fff;
+      border-bottom-right-radius: 3px;
     }
-    .msg.bot {
-      align-self: flex-start;
-      background: var(--panel);
+    .msg-wrap.bot .bubble {
+      background: var(--surface);
       border: 1px solid var(--border);
+      border-bottom-left-radius: 3px;
     }
-    .meta {
-      font-size: 0.72rem;
+
+    /* 管线状态行 */
+    .pipeline-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      flex-wrap: wrap;
+      padding: 0.2rem 0;
+    }
+    .pipe-stage {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.2rem;
+      font-size: 0.68rem;
+      padding: 0.15rem 0.45rem;
+      border-radius: 20px;
+      border: 1px solid transparent;
+      font-weight: 600;
+    }
+    .pipe-stage.intent { background: rgba(47,129,247,.12); color: #79b8ff; border-color: rgba(47,129,247,.25); }
+    .pipe-stage.rag    { background: rgba(57,197,207,.1);  color: var(--teal); border-color: rgba(57,197,207,.25); }
+    .pipe-stage.rule   { background: rgba(210,153,34,.1);  color: var(--warn); border-color: rgba(210,153,34,.25); }
+    .pipe-stage.ssh    { background: rgba(63,185,80,.1);   color: var(--ok);   border-color: rgba(63,185,80,.25); }
+    .pipe-stage.err    { background: rgba(248,81,73,.1);   color: var(--danger); border-color: rgba(248,81,73,.25); }
+    .pipe-arrow { color: var(--muted); font-size: 0.65rem; }
+
+    /* 实时流水线（SSE 流式响应专用，每段会逐步点亮）*/
+    .live-pipeline {
+      display: flex; align-items: stretch;
+      gap: 0.4rem; flex-wrap: wrap;
+      padding: 0.5rem 0.7rem;
+      background: linear-gradient(180deg, rgba(47,129,247,.05), rgba(188,140,255,.04));
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      max-width: 680px; min-width: 380px;
+    }
+    .live-pipeline .lp-trace {
+      width: 100%;
+      font-size: 0.66rem;
       color: var(--muted);
-      margin-top: 0.35rem;
+      font-family: var(--font-mono);
+      letter-spacing: 0.02em;
+      margin-bottom: 0.15rem;
     }
-    #input-row {
+    .live-pipeline .lp-trace b { color: var(--purple); }
+    .lp-step {
+      flex: 1; min-width: 110px;
+      display: flex; flex-direction: column; gap: 2px;
+      padding: 0.3rem 0.55rem;
+      background: var(--surface2);
+      border: 1px solid var(--border2);
+      border-radius: 7px;
+      font-size: 0.7rem;
+      transition: all 0.25s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .lp-step::after {
+      content: ""; position: absolute;
+      left: 0; bottom: 0; height: 2px; width: 0;
+      background: var(--accent);
+      transition: width 0.3s ease;
+    }
+    .lp-step.running {
+      border-color: rgba(47,129,247,.4);
+      box-shadow: 0 0 0 1px rgba(47,129,247,.15) inset;
+    }
+    .lp-step.running::after {
+      width: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--purple), var(--accent));
+      background-size: 200% 100%;
+      animation: lp-flow 1s linear infinite;
+    }
+    @keyframes lp-flow { from { background-position: 0% 0%; } to { background-position: -200% 0%; } }
+    .lp-step.done    { border-color: rgba(63,185,80,.35); background: rgba(63,185,80,.06); }
+    .lp-step.done::after  { width: 100%; background: var(--ok); }
+    .lp-step.flagged { border-color: rgba(210,153,34,.4); background: rgba(210,153,34,.07); }
+    .lp-step.flagged::after { width: 100%; background: var(--warn); }
+    .lp-step.blocked { border-color: rgba(248,81,73,.4); background: rgba(248,81,73,.07); }
+    .lp-step.blocked::after { width: 100%; background: var(--danger); }
+    .lp-step.skipped { opacity: 0.45; }
+    .lp-name {
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      color: var(--text);
+      display: flex; align-items: center; gap: 0.3rem;
+    }
+    .lp-name .lp-icon { font-size: 0.78rem; }
+    .lp-detail {
+      color: var(--muted);
+      font-size: 0.65rem;
+      font-family: var(--font-mono);
+      min-height: 0.9rem;
+    }
+    .lp-step.done .lp-detail   { color: var(--ok); }
+    .lp-step.flagged .lp-detail{ color: var(--warn); }
+    .lp-step.blocked .lp-detail{ color: var(--danger); }
+    .lp-summary {
+      width: 100%; margin-top: 0.3rem;
+      font-size: 0.7rem;
+      color: var(--muted);
+      display: flex; gap: 0.6rem; flex-wrap: wrap;
+    }
+    .lp-summary b { color: var(--text); }
+
+    /* 命令代码块（内嵌在消息里） */
+    .cmd-block {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      max-width: 680px;
+      width: 100%;
+    }
+    .cmd-block-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.35rem 0.7rem;
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border2);
+    }
+    .cmd-block-header .lang-tag {
+      font-size: 0.68rem;
+      color: var(--muted);
+      font-weight: 600;
+      letter-spacing: 0.05em;
+    }
+    .cmd-block pre {
+      margin: 0;
+      padding: 0.65rem 0.9rem;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      line-height: 1.7;
+      overflow-x: auto;
+      color: var(--ok);
+    }
+    .cmd-block pre .cmd-line::before {
+      content: attr(data-n) " ";
+      color: var(--muted);
+      user-select: none;
+      display: inline-block;
+      width: 1.8em;
+      text-align: right;
+      margin-right: 0.5rem;
+    }
+
+    /* 警告/提示条 */
+    .warn-block {
+      max-width: 680px;
+      background: rgba(210,153,34,.08);
+      border: 1px solid rgba(210,153,34,.3);
+      border-radius: 8px;
+      padding: 0.5rem 0.75rem;
+    }
+    .warn-block .w-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--warn);
+      margin-bottom: 0.25rem;
+      display: flex; align-items: center; gap: 0.3rem;
+    }
+    .warn-block ul {
+      margin: 0;
+      padding-left: 1.1rem;
+      font-size: 0.78rem;
+      color: #c9a227;
+      line-height: 1.6;
+    }
+
+    /* 回显结果块 */
+    .echo-block {
+      max-width: 680px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .echo-block-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0.35rem 0.7rem;
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border2);
+      font-size: 0.72rem;
+      font-weight: 600;
+    }
+    .echo-block pre {
+      margin: 0;
+      padding: 0.6rem 0.8rem;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--muted);
+      max-height: 240px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+    .vstat {
+      display: inline-flex; align-items: center; gap: 0.25rem;
+      font-size: 0.72rem; font-weight: 700; padding: 0.12rem 0.5rem;
+      border-radius: 20px;
+    }
+    .vstat.success { background: rgba(63,185,80,.15); color: var(--ok); }
+    .vstat.failure { background: rgba(248,81,73,.15);  color: var(--danger); }
+    .vstat.unknown { background: rgba(210,153,34,.15); color: var(--warn); }
+
+    /* RAG 来源标签 */
+    .rag-sources {
+      display: flex; flex-wrap: wrap; gap: 0.3rem;
+      max-width: 680px;
+    }
+    .rag-tag {
+      font-size: 0.68rem;
+      padding: 0.12rem 0.45rem;
+      background: rgba(57,197,207,.08);
+      color: var(--teal);
+      border: 1px solid rgba(57,197,207,.2);
+      border-radius: 20px;
+      font-family: var(--font-mono);
+    }
+
+    /* 打字指示器 */
+    .typing {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.55rem 0.8rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      border-bottom-left-radius: 3px;
+    }
+    .typing span {
+      width: 7px; height: 7px;
+      background: var(--muted);
+      border-radius: 50%;
+      animation: bounce 1.2s infinite;
+    }
+    .typing span:nth-child(2) { animation-delay: 0.15s; }
+    .typing span:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes bounce {
+      0%,60%,100% { transform: translateY(0); opacity: 0.5; }
+      30%          { transform: translateY(-5px); opacity: 1; }
+    }
+
+    /* ── 输入区 ── */
+    #input-area {
+      flex-shrink: 0;
       padding: 0.75rem 1rem;
       border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .input-box {
       display: flex;
       gap: 0.5rem;
       align-items: flex-end;
-    }
-    textarea {
-      flex: 1;
-      min-height: 44px;
-      max-height: 120px;
-      resize: vertical;
-      padding: 0.5rem 0.65rem;
-      border-radius: 8px;
+      background: var(--bg);
       border: 1px solid var(--border);
-      background: #121a26;
+      border-radius: 12px;
+      padding: 0.5rem 0.6rem 0.5rem 0.9rem;
+      transition: border-color 0.15s;
+    }
+    .input-box:focus-within { border-color: var(--accent); }
+    #input {
+      flex: 1;
+      border: none;
+      background: transparent;
       color: var(--text);
       font-family: inherit;
       font-size: 0.9rem;
+      resize: none;
+      min-height: 24px;
+      max-height: 120px;
+      line-height: 1.5;
+      outline: none;
     }
-    button {
-      padding: 0.5rem 1rem;
+    #input::placeholder { color: var(--muted); }
+    #send-btn {
+      flex-shrink: 0;
+      width: 34px; height: 34px;
       border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
       border: none;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.15s, opacity 0.15s;
+    }
+    #send-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    #send-btn:not(:disabled):hover { background: #388bfd; }
+    #send-btn svg { width: 16px; height: 16px; }
+    .input-hint {
+      font-size: 0.72rem;
+      color: var(--muted);
+      padding: 0.4rem 0.25rem 0;
+    }
+
+    /* ── 右侧边栏 ── */
+    #sidebar-right {
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .sb-tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .sb-tab {
+      flex: 1; text-align: center;
+      padding: 0.55rem 0.25rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: color 0.15s, border-color 0.15s;
+      user-select: none;
+    }
+    .sb-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .sb-tab:hover:not(.active) { color: var(--text); }
+    .tab-panel { display: none; flex: 1; overflow-y: auto; padding: 0.85rem; flex-direction: column; gap: 0.75rem; }
+    .tab-panel.active { display: flex; }
+    .tab-panel::-webkit-scrollbar { width: 4px; }
+    .tab-panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* 命令面板 */
+    #cmds-display {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.7rem 0.85rem;
+      min-height: 80px;
+      color: var(--ok);
+      line-height: 1.7;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .cmds-empty { color: var(--muted); font-style: italic; }
+    .panel-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      margin-bottom: 0.3rem;
+    }
+
+    /* 执行面板 */
+    #exec-output {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.6rem 0.8rem;
+      max-height: 220px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+    #exec-status-bar {
+      display: flex; align-items: center; gap: 0.5rem;
+      padding: 0.4rem 0.5rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.76rem;
+    }
+    .diag-box {
+      background: rgba(248,81,73,.06);
+      border: 1px solid rgba(248,81,73,.2);
+      border-radius: 8px;
+      padding: 0.5rem 0.7rem;
+      font-size: 0.78rem;
+      color: #f0837f;
+      line-height: 1.6;
+    }
+    .report-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.6rem 0.75rem;
+      font-size: 0.78rem;
+      color: var(--text);
+      line-height: 1.6;
+      white-space: pre-wrap;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+
+    /* 按钮 */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;
+      padding: 0.42rem 0.85rem;
+      border-radius: 7px;
+      border: none;
+      font-size: 0.8rem;
       font-weight: 600;
       cursor: pointer;
-      font-size: 0.85rem;
+      transition: filter 0.15s, opacity 0.15s;
+      font-family: inherit;
     }
-    button.primary { background: var(--accent); color: #fff; }
-    button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
-    button.secondary { background: var(--border); color: var(--text); }
-    button.secondary:hover { filter: brightness(1.1); }
-    button.danger { background: #c94c4c; color: #fff; }
-    .aside-btns { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.25rem; }
-    aside {
-      padding: 1rem;
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn:not(:disabled):hover { filter: brightness(1.12); }
+    .btn-primary   { background: var(--accent); color: #fff; }
+    .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+    .btn-danger    { background: var(--danger); color: #fff; }
+    .btn-success   { background: var(--ok); color: #000; font-weight: 700; }
+    .btn-sm { padding: 0.28rem 0.6rem; font-size: 0.72rem; border-radius: 5px; }
+    .btn-full { width: 100%; }
+    .btns-row { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+
+    /* Markdown 渲染样式 */
+    .md-content { line-height: 1.7; font-size: 0.875rem; }
+    .md-content p { margin: 0.35em 0; }
+    .md-content h1,.md-content h2,.md-content h3 { margin: 0.6em 0 0.3em; font-size: 0.95rem; color: var(--accent); }
+    .md-content h2 { font-size: 0.9rem; }
+    .md-content h3 { font-size: 0.85rem; }
+    .md-content ul,.md-content ol { padding-left: 1.2rem; margin: 0.3em 0; }
+    .md-content li { margin: 0.15em 0; }
+    .md-content code { background: var(--bg); padding: 0.1rem 0.35rem; border-radius: 4px; font-family: var(--font-mono); font-size: 0.82em; color: var(--teal); }
+    .md-content pre { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 0.5rem 0.7rem; overflow-x: auto; margin: 0.4em 0; }
+    .md-content pre code { background: none; padding: 0; color: var(--ok); }
+    .md-content strong { color: var(--text); }
+    .md-content table { border-collapse: collapse; font-size: 0.8rem; margin: 0.4em 0; width: 100%; }
+    .md-content th,.md-content td { padding: 0.3rem 0.5rem; border: 1px solid var(--border); text-align: left; }
+    .md-content th { background: var(--surface2); color: var(--muted); font-weight: 600; }
+
+    /* ── 设置弹窗 ── */
+    .modal-overlay {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.55);
+      z-index: 1000;
+      justify-content: center;
+      align-items: center;
+      backdrop-filter: blur(4px);
+    }
+    .modal-overlay.show { display: flex; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      width: 520px;
+      max-width: 95vw;
+      max-height: 90vh;
       overflow-y: auto;
-      background: #121820;
+      box-shadow: 0 20px 60px rgba(0,0,0,.5);
     }
-    aside h2 { margin: 0 0 0.5rem; font-size: 0.85rem; color: var(--muted); }
-    aside pre {
-      margin: 0;
-      padding: 0.5rem;
-      background: var(--panel);
-      border-radius: 6px;
-      font-size: 0.72rem;
-      overflow-x: auto;
-      border: 1px solid var(--border);
+    .modal-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
     }
-    label { font-size: 0.75rem; color: var(--muted); display: block; margin-bottom: 0.25rem; }
-    input[type="text"] {
-      width: 100%;
-      padding: 0.35rem 0.5rem;
-      border-radius: 6px;
+    .modal-header h2 {
+      font-size: 1rem; font-weight: 700; margin: 0;
+    }
+    .modal-close {
+      background: none; border: none; color: var(--muted);
+      font-size: 1.3rem; cursor: pointer; padding: 0.2rem;
+      line-height: 1; border-radius: 6px;
+      transition: background .15s, color .15s;
+    }
+    .modal-close:hover { background: var(--surface2); color: var(--text); }
+    .modal-body { padding: 1.25rem; }
+    .modal-footer {
+      padding: 0.75rem 1.25rem;
+      border-top: 1px solid var(--border);
+      display: flex; justify-content: flex-end; gap: 0.5rem;
+    }
+    .cfg-section-title {
+      font-size: 0.75rem; font-weight: 700; color: var(--accent);
+      letter-spacing: .06em; text-transform: uppercase;
+      margin: 1rem 0 0.5rem;
+    }
+    .cfg-section-title:first-child { margin-top: 0; }
+    .cfg-row {
+      display: flex; flex-direction: column; gap: 0.25rem;
+      margin-bottom: 0.7rem;
+    }
+    .cfg-row label {
+      font-size: 0.78rem; color: var(--muted); font-weight: 600;
+    }
+    .cfg-row input, .cfg-row select {
+      padding: 0.45rem 0.65rem;
+      border-radius: 7px;
       border: 1px solid var(--border);
-      background: #121a26;
+      background: var(--bg);
       color: var(--text);
-      margin-bottom: 0.75rem;
+      font-size: 0.85rem;
+      font-family: var(--font-mono);
+      transition: border-color .15s;
     }
-    .chk { display: flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; margin: 0.5rem 0; }
+    .cfg-row input:focus, .cfg-row select:focus {
+      outline: none; border-color: var(--accent);
+    }
+    .cfg-row .cfg-hint {
+      font-size: 0.7rem; color: var(--muted); line-height: 1.4;
+    }
+    .cfg-row input::placeholder { color: #555; }
+    .cfg-status {
+      font-size: 0.78rem; padding: 0.5rem 0.75rem;
+      border-radius: 8px; margin-bottom: 0.5rem;
+      display: none;
+    }
+    .cfg-status.ok {
+      display: block;
+      background: rgba(63,185,80,.1); color: var(--ok);
+      border: 1px solid rgba(63,185,80,.25);
+    }
+    .cfg-status.err {
+      display: block;
+      background: rgba(248,81,73,.1); color: var(--danger);
+      border: 1px solid rgba(248,81,73,.25);
+    }
   </style>
 </head>
 <body>
-  <header>
-    <h1>大语言模型增强的网络配置助手</h1>
-    <span id="health-badges"></span>
-    <nav class="links">
-      <a href="/docs" target="_blank" rel="noopener">Swagger API</a>
-      <a href="/api/health" target="_blank" rel="noopener">健康检查 JSON</a>
-    </nav>
-  </header>
-  <main>
-    <div id="chat-panel">
-      <div id="messages"></div>
-      <div id="input-row">
-        <textarea id="input" placeholder="例如：把 GigabitEthernet1/0/1 加入 VLAN 10，Access 口…" rows="2"></textarea>
-        <button class="primary" id="send">发送</button>
+
+<!-- ── 顶栏 ── -->
+<div id="topbar">
+  <div class="logo">
+    <div class="logo-icon">⚡</div>
+    <span>NetAssist</span>
+    <span style="color:var(--muted);font-weight:400;font-size:0.78rem">Comware V7 智能配置助手</span>
+  </div>
+  <div id="health-strip"></div>
+  <div id="topbar-links">
+    <a href="#" id="open-settings" style="font-size:1rem" title="系统设置">⚙</a>
+    <a href="/docs" target="_blank" rel="noopener">Swagger</a>
+    <a href="/api/health" target="_blank" rel="noopener">Health</a>
+  </div>
+</div>
+
+<!-- ── 主体 ── -->
+<div id="app">
+
+  <!-- 左侧：会话配置 -->
+  <div id="sidebar-left">
+    <div class="sb-head">会话</div>
+    <div class="sid-row">
+      <div class="sid-label">Session ID</div>
+      <div class="sid-input-wrap">
+        <input id="sid" type="text" value="demo" spellcheck="false" />
+        <button class="btn btn-secondary btn-sm" id="reset-sess" title="清空当前会话">↺</button>
       </div>
     </div>
-    <aside>
-      <h2>会话</h2>
-      <label for="sid">session_id</label>
-      <input type="text" id="sid" value="demo" />
-      <h2>最近一次生成的命令</h2>
-      <pre id="cmds">（发送配置类问题后出现）</pre>
-      <div class="aside-btns">
-        <button class="secondary" type="button" id="copy-cmd">复制命令</button>
-        <button class="secondary" type="button" id="reset-sess">清空会话</button>
+    <div class="sb-divider"></div>
+    <div class="sb-section">
+      <div class="sb-title">自动下发选项</div>
+      <div class="option-row">
+        <input type="checkbox" id="auto-ssh" />
+        <label for="auto-ssh">对话后自动 SSH 下发 <span class="tag-warn">实验环境</span></label>
       </div>
-      <div class="chk">
-        <input type="checkbox" id="confirm-exec" />
-        <label for="confirm-exec" style="margin:0">我已确认在实验环境执行</label>
+      <div class="option-row" id="confirm-auto-wrap" style="opacity:0.35;pointer-events:none">
+        <input type="checkbox" id="confirm-auto-ssh" />
+        <label for="confirm-auto-ssh">我确认仅在实验环境操作</label>
       </div>
-      <button class="danger" id="exec" type="button">SSH 下发（需 .env 与确认）</button>
-      <p style="margin:0.5rem 0 0"><a href="#" id="export-audit" style="color:var(--accent);font-size:0.8rem">在新标签打开本会话审计 JSON</a></p>
-      <p class="meta" style="margin-top:0.75rem">下发后会进行<strong>回显判定</strong>；失败时自动<strong>LLM 诊断</strong>。高危命令会被拒绝。详见 <strong>README.md</strong>。首次请先 <code>python scripts/ingest_knowledge.py</code>。</p>
-    </aside>
-  </main>
-  <script>
-    const API = "";
-    const sidEl = document.getElementById("sid");
-    const messagesEl = document.getElementById("messages");
-    const inputEl = document.getElementById("input");
-    const cmdsEl = document.getElementById("cmds");
-    let lastCommands = [];
+    </div>
+    <div class="sb-divider"></div>
+    <div class="sb-section">
+      <div class="sb-title">快捷场景</div>
+    </div>
+    <div style="padding:0 0.75rem;display:flex;flex-direction:column;gap:0.3rem">
+      <button class="btn btn-secondary btn-sm btn-full" data-prompt="把 GigabitEthernet1/0/1 配置为 Access 口并划入 VLAN 10">VLAN 接入示例</button>
+      <button class="btn btn-secondary btn-sm btn-full" data-prompt="为 Vlan-interface10 配置 IP 地址 192.168.10.1 掩码 255.255.255.0">三层接口 IP</button>
+      <button class="btn btn-secondary btn-sm btn-full" data-prompt="创建一条高级 ACL 3001，禁止 192.168.1.0/24 访问 10.0.0.0/8">ACL 访问控制</button>
+      <button class="btn btn-secondary btn-sm btn-full" data-prompt="添加静态路由：目的 10.10.0.0 掩码 255.255.0.0 下一跳 192.168.1.254">静态路由</button>
+      <button class="btn btn-secondary btn-sm btn-full" data-prompt="查看当前所有 VLAN 信息和端口状态">状态查询</button>
+    </div>
+    <div class="sb-bottom">
+      <a href="#" id="export-audit" class="btn btn-secondary btn-sm" style="text-decoration:none">📋 导出审计 JSON</a>
+    </div>
+  </div>
 
-    function appendMsg(role, text, meta) {
-      const div = document.createElement("div");
-      div.className = "msg " + (role === "user" ? "user" : "bot");
-      div.textContent = text;
-      if (meta) {
-        const m = document.createElement("div");
-        m.className = "meta";
-        m.textContent = meta;
-        div.appendChild(m);
+  <!-- 中间：对话 -->
+  <div id="chat-col">
+    <div id="messages"></div>
+    <div id="input-area">
+      <div class="input-box">
+        <textarea id="input" placeholder="描述你的配置需求，如：把 GE1/0/1 配成 Access 口加入 VLAN 20…" rows="1"></textarea>
+        <button id="send-btn" title="发送 (Enter)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+          </svg>
+        </button>
+      </div>
+      <div class="input-hint">Enter 发送 · Shift+Enter 换行 · 支持意图：VLAN / 接口 IP / ACL / 静态路由 / 状态查询</div>
+    </div>
+  </div>
+
+  <!-- 右侧：命令 / 执行 / 信息 -->
+  <div id="sidebar-right">
+    <div class="sb-tabs">
+      <div class="sb-tab active" data-tab="tab-cmd">命令</div>
+      <div class="sb-tab" data-tab="tab-exec">执行</div>
+      <div class="sb-tab" data-tab="tab-info">详情</div>
+    </div>
+
+    <!-- 命令面板 -->
+    <div class="tab-panel active" id="tab-cmd">
+      <div>
+        <div class="panel-label">最新生成命令</div>
+        <div id="cmds-display" class="cmds-empty">发送配置类问题后命令将出现在此处</div>
+      </div>
+      <div class="btns-row">
+        <button class="btn btn-secondary btn-sm" id="copy-cmd">⎘ 复制命令</button>
+        <button class="btn btn-secondary btn-sm" id="clear-cmds">✕ 清除</button>
+      </div>
+      <div class="sb-divider"></div>
+      <div>
+        <div class="panel-label" style="margin-bottom:0.5rem">手动 SSH 下发</div>
+        <div class="option-row">
+          <input type="checkbox" id="confirm-exec" />
+          <label for="confirm-exec">确认仅在实验环境执行</label>
+        </div>
+        <div class="option-row">
+          <input type="checkbox" id="echo-report" />
+          <label for="echo-report">生成 LLM 回显分析报告</label>
+        </div>
+      </div>
+      <button class="btn btn-danger btn-full" id="exec-btn">▶ SSH 下发</button>
+    </div>
+
+    <!-- 执行结果面板 -->
+    <div class="tab-panel" id="tab-exec">
+      <div id="exec-status-bar">
+        <span style="color:var(--muted);font-size:0.75rem">等待执行…</span>
+      </div>
+      <div>
+        <div class="panel-label">设备回显</div>
+        <pre id="exec-output">（尚未执行）</pre>
+      </div>
+      <div id="diag-section" style="display:none">
+        <div class="panel-label">LLM 诊断建议</div>
+        <div id="diag-content" class="diag-box"></div>
+      </div>
+      <div id="report-section" style="display:none">
+        <div class="panel-label">回显分析报告</div>
+        <div id="report-content" class="report-box"></div>
+      </div>
+    </div>
+
+    <!-- 详情面板 -->
+    <div class="tab-panel" id="tab-info">
+      <div>
+        <div class="panel-label">最新意图与槽位</div>
+        <div id="info-intent" style="font-size:0.8rem;color:var(--muted)">（暂无）</div>
+      </div>
+      <div class="sb-divider"></div>
+      <div>
+        <div class="panel-label">RAG 引用来源</div>
+        <div id="info-rag" style="display:flex;flex-wrap:wrap;gap:0.3rem">
+          <span style="font-size:0.78rem;color:var(--muted)">（暂无检索来源）</span>
+        </div>
+      </div>
+      <div class="sb-divider"></div>
+      <div>
+        <div class="panel-label">校验告警</div>
+        <div id="info-warnings" style="font-size:0.78rem;color:var(--muted)">（暂无）</div>
+      </div>
+      <div class="sb-divider"></div>
+      <div>
+        <div class="panel-label">系统状态</div>
+        <div id="info-health" style="font-size:0.78rem;color:var(--muted)">加载中…</div>
+      </div>
+      <div class="sb-divider"></div>
+      <div>
+        <div class="panel-label">审计统计</div>
+        <div id="info-audit-stats" style="font-size:0.78rem;color:var(--muted)">加载中…</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── 设置弹窗 ── -->
+<div class="modal-overlay" id="settings-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>⚙ 系统设置</h2>
+      <button class="modal-close" id="close-settings">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="cfg-status" id="cfg-status"></div>
+
+      <div class="cfg-section-title">大模型 API 配置</div>
+      <div class="cfg-row">
+        <label for="cfg-llm-key">API Key</label>
+        <input type="password" id="cfg-llm-key" placeholder="sk-xxxxxxxx（留空则不修改）" autocomplete="off" />
+        <div class="cfg-hint" id="cfg-key-hint"></div>
+      </div>
+      <div class="cfg-row">
+        <label for="cfg-llm-url">Base URL</label>
+        <input type="text" id="cfg-llm-url" placeholder="https://api.deepseek.com/v1" />
+        <div class="cfg-hint">OpenAI 兼容端点，如 DeepSeek / 阿里云百炼 / 智谱</div>
+      </div>
+      <div class="cfg-row">
+        <label for="cfg-llm-model">模型名称</label>
+        <input type="text" id="cfg-llm-model" placeholder="deepseek-chat / qwen-plus / glm-4-flash" />
+      </div>
+
+      <div class="cfg-section-title">SSH 设备连接（可选）</div>
+      <div class="cfg-row">
+        <label for="cfg-ssh-host">主机地址</label>
+        <input type="text" id="cfg-ssh-host" placeholder="192.168.56.10（不配置则仅生成命令不下发）" />
+      </div>
+      <div class="cfg-row" style="display:grid;grid-template-columns:1fr 100px;gap:0.5rem">
+        <div>
+          <label for="cfg-ssh-user">用户名</label>
+          <input type="text" id="cfg-ssh-user" placeholder="admin" style="width:100%;margin-top:0.25rem" />
+        </div>
+        <div>
+          <label for="cfg-ssh-port">端口</label>
+          <input type="number" id="cfg-ssh-port" value="22" min="1" max="65535" style="width:100%;margin-top:0.25rem" />
+        </div>
+      </div>
+      <div class="cfg-row">
+        <label for="cfg-ssh-pass">密码</label>
+        <input type="password" id="cfg-ssh-pass" placeholder="留空则不修改" autocomplete="off" />
+      </div>
+      <div class="cfg-row">
+        <label for="cfg-ssh-type">设备类型</label>
+        <select id="cfg-ssh-type">
+          <option value="hp_comware">H3C Comware (hp_comware)</option>
+          <option value="huawei">Huawei VRP (huawei)</option>
+          <option value="cisco_ios">Cisco IOS (cisco_ios)</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" id="cfg-cancel">取消</button>
+      <button class="btn btn-primary" id="cfg-save">保存并应用</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const API = "";
+  let lastCommands = [];
+  let lastIntent = null;
+
+  // ── 工具函数 ──────────────────────────────────────────────────────────
+
+  const $ = id => document.getElementById(id);
+  const messagesEl = $("messages");
+
+  function escHtml(s) {
+    return String(s)
+      .replace(/&/g,"&amp;").replace(/</g,"&lt;")
+      .replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  }
+
+  function autoResize(el) {
+    el.style.height = "auto";
+    el.style.height = Math.min(el.scrollHeight, 120) + "px";
+  }
+
+  // ── Tab 切换 ──────────────────────────────────────────────────────────
+  document.querySelectorAll(".sb-tab").forEach(tab => {
+    tab.addEventListener("click", () => {
+      document.querySelectorAll(".sb-tab").forEach(t => t.classList.remove("active"));
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+      tab.classList.add("active");
+      $(tab.dataset.tab).classList.add("active");
+    });
+  });
+
+  // ── 健康检查 ──────────────────────────────────────────────────────────
+  // 兼容 v1.0（平铺字段）与 v1.1+（嵌套字段）两种结构。
+  function normalizeHealth(d) {
+    return {
+      ok: d.ok,
+      version: d.version || "1.0.0",
+      llm_configured:    d.llm?.configured           ?? d.llm_configured,
+      llm_model:         d.llm?.model                ?? d.llm_model        ?? "",
+      llm_fast_mode:     d.llm?.fast_mode            ?? d.llm_fast_mode,
+      llm_metrics:       d.llm?.metrics              ?? null,
+      ssh_configured:    d.ssh?.configured           ?? d.ssh_configured,
+      rag_chunks:        d.rag?.chunks               ?? d.rag_chunks       ?? 0,
+      rag_top_k:         d.rag?.top_k                ?? d.rag_top_k        ?? 3,
+      rag_threshold:     d.rag?.distance_threshold   ?? null,
+      active_sessions:   d.session?.active           ?? d.active_sessions,
+      session_ttl_hours: d.session?.ttl_hours        ?? d.session_ttl_hours ?? 2,
+      audit_hash_chain:  d.audit?.hash_chain_enabled ?? null,
+      audit_redact:      d.audit?.redact_sensitive   ?? null,
+      pipeline_parallel: d.pipeline?.parallel_understand_retrieve ?? null,
+    };
+  }
+
+  async function refreshHealth() {
+    const strip = $("health-strip");
+    const infoHealth = $("info-health");
+    try {
+      const r = await fetch(API + "/api/health");
+      const d = normalizeHealth(await r.json());
+      const parts = [];
+      parts.push(`<span class="badge ${d.llm_configured ? "ok" : "warn"}" style="cursor:pointer" onclick="openSettings()"><span class="dot"></span>LLM ${d.llm_configured ? "已配置" : "未配置 — 点击设置"}</span>`);
+      parts.push(`<span class="badge ${d.ssh_configured ? "ok" : ""}" style="cursor:pointer" onclick="openSettings()"><span class="dot"></span>SSH ${d.ssh_configured ? "已配置" : "未配置 — 点击设置"}</span>`);
+      parts.push(`<span class="badge">📚 RAG ${d.rag_chunks ?? 0} 片段</span>`);
+      if (d.llm_fast_mode) parts.push(`<span class="badge ok">⚡ 快速模式</span>`);
+      else if (d.pipeline_parallel) parts.push(`<span class="badge ok">⚡ 并行流水线</span>`);
+      if (d.audit_hash_chain) parts.push(`<span class="badge ok" title="审计哈希链已启用">🔐 哈希链</span>`);
+      if (d.active_sessions != null) parts.push(`<span class="badge">💬 ${d.active_sessions} 会话</span>`);
+      strip.innerHTML = parts.join("");
+      const m = d.llm_metrics;
+      const metricsRow = (m && m.samples)
+        ? `<tr><td style="color:var(--muted);padding:0.15rem 0">LLM 性能</td><td style="font-family:var(--font-mono);font-size:0.7rem">avg ${m.avg_seconds}s / p95 ${m.p95_seconds}s · n=${m.samples}</td></tr>`
+        : "";
+      infoHealth.innerHTML = `
+        <table style="width:100%;border-collapse:collapse;font-size:0.75rem">
+          <tr><td style="color:var(--muted);padding:0.15rem 0">LLM</td><td style="color:${d.llm_configured?'var(--ok)':'var(--danger)'}">●  ${d.llm_configured ? d.llm_model || "已配置" : "未配置"}</td></tr>
+          ${metricsRow}
+          <tr><td style="color:var(--muted);padding:0.15rem 0">SSH</td><td style="color:${d.ssh_configured?'var(--ok)':'var(--muted)'}">●  ${d.ssh_configured ? "已配置" : "未配置"}</td></tr>
+          <tr><td style="color:var(--muted);padding:0.15rem 0">RAG 片段</td><td>${d.rag_chunks ?? 0} / Top-${d.rag_top_k ?? 3}${d.rag_threshold ? ` · 阈值 ${d.rag_threshold}` : ""}</td></tr>
+          <tr><td style="color:var(--muted);padding:0.15rem 0">流水线</td><td>${d.llm_fast_mode ? "快速（合并 LLM 调用）" : (d.pipeline_parallel ? "并行（understand‖retrieve）" : "串行")}</td></tr>
+          <tr><td style="color:var(--muted);padding:0.15rem 0">审计哈希链</td><td style="color:${d.audit_hash_chain?'var(--ok)':'var(--muted)'}">${d.audit_hash_chain ? "● 已启用" : "未启用"}</td></tr>
+          <tr><td style="color:var(--muted);padding:0.15rem 0">敏感字段脱敏</td><td style="color:${d.audit_redact?'var(--ok)':'var(--muted)'}">${d.audit_redact ? "● 已启用" : "未启用"}</td></tr>
+          <tr><td style="color:var(--muted);padding:0.15rem 0">活跃会话</td><td>${d.active_sessions ?? "—"} · TTL ${d.session_ttl_hours}h</td></tr>
+        </table>
+      `;
+      if (d.rag_chunks === 0) {
+        strip.innerHTML += `<span class="badge warn">⚠ 知识库为空，请先运行 ingest_knowledge.py</span>`;
       }
-      messagesEl.appendChild(div);
-      messagesEl.scrollTop = messagesEl.scrollHeight;
+    } catch {
+      strip.innerHTML = '<span class="badge err">无法连接后端</span>';
+      infoHealth.textContent = "连接失败";
+    }
+  }
+
+  // ── 消息渲染 ──────────────────────────────────────────────────────────
+  function appendUserMsg(text) {
+    const wrap = document.createElement("div");
+    wrap.className = "msg-wrap user";
+    wrap.innerHTML = `
+      <div class="msg-avatar">你</div>
+      <div class="msg-body">
+        <div class="bubble">${escHtml(text)}</div>
+      </div>`;
+    messagesEl.appendChild(wrap);
+    scrollBottom();
+    return wrap;
+  }
+
+  function appendTyping() {
+    const wrap = document.createElement("div");
+    wrap.className = "msg-wrap bot";
+    wrap.innerHTML = `
+      <div class="msg-avatar">AI</div>
+      <div class="msg-body">
+        <div class="typing"><span></span><span></span><span></span></div>
+      </div>`;
+    messagesEl.appendChild(wrap);
+    scrollBottom();
+    return wrap;
+  }
+
+  function buildBotMsg(data) {
+    const { reply, intent, slots, needs_clarification, generated_commands,
+            validation_warnings, rag_sources, ssh_auto_executed,
+            ssh_raw_output, echo_analysis_report } = data;
+
+    const body = document.createElement("div");
+    body.className = "msg-body";
+
+    // 管线状态行
+    const pipeline = buildPipelineBar(data);
+    if (pipeline) body.appendChild(pipeline);
+
+    // 主回复气泡 — 支持 Markdown 渲染
+    if (reply && reply.trim()) {
+      const bubble = document.createElement("div");
+      bubble.className = "bubble md-content";
+      try {
+        bubble.innerHTML = typeof marked !== "undefined" ? marked.parse(reply.trim()) : escHtml(reply.trim());
+      } catch { bubble.textContent = reply.trim(); }
+      body.appendChild(bubble);
     }
 
-    async function refreshHealth() {
-      const el = document.getElementById("health-badges");
-      try {
-        const r = await fetch(API + "/api/health");
-        const d = await r.json();
-        const parts = [];
-        parts.push(`<span class="badge ${d.llm_configured ? "ok" : "warn"}">LLM ${d.llm_configured ? "已配置" : "未配置"}</span>`);
-        parts.push(`<span class="badge ${d.ssh_configured ? "ok" : ""}">SSH ${d.ssh_configured ? "已配置" : "未配置"}</span>`);
-        parts.push(`<span class="badge">RAG ${d.rag_chunks || 0} 条 / TopK${d.rag_top_k ?? 3}</span>`);
-        if (d.llm_fast_mode) parts.push(`<span class="badge ok">快速模式</span>`);
-        el.innerHTML = parts.join(" ");
-      } catch {
-        el.innerHTML = '<span class="badge warn">无法连接后端</span>';
-      }
+    // 命令代码块
+    if (generated_commands && generated_commands.length) {
+      body.appendChild(buildCmdBlock(generated_commands));
     }
 
-    async function send() {
-      const text = inputEl.value.trim();
-      if (!text) return;
-      const sid = sidEl.value.trim() || "default";
-      inputEl.value = "";
-      appendMsg("user", text);
-      const btn = document.getElementById("send");
-      btn.disabled = true;
-      btn.textContent = "处理中…";
+    // 警告块
+    if (validation_warnings && validation_warnings.length) {
+      body.appendChild(buildWarnBlock(validation_warnings));
+    }
+
+    // RAG 来源
+    if (rag_sources && rag_sources.length) {
+      const srcWrap = document.createElement("div");
+      srcWrap.className = "rag-sources";
+      const unique = [...new Set(rag_sources)];
+      unique.forEach(s => {
+        const tag = document.createElement("span");
+        tag.className = "rag-tag";
+        tag.textContent = "📄 " + s;
+        srcWrap.appendChild(tag);
+      });
+      body.appendChild(srcWrap);
+    }
+
+    // 自动 SSH 回显
+    if (ssh_auto_executed && ssh_raw_output) {
+      const echo = buildEchoBlock(ssh_raw_output, "自动下发回显");
+      body.appendChild(echo);
+    }
+
+    const wrap = document.createElement("div");
+    wrap.className = "msg-wrap bot";
+    wrap.innerHTML = `<div class="msg-avatar">AI</div>`;
+    wrap.appendChild(body);
+    return wrap;
+  }
+
+  function buildPipelineBar(data) {
+    const stages = [];
+    if (data.intent && data.intent !== "unknown") {
+      const intentLabel = {
+        vlan_config:"VLAN配置", interface_ip:"接口IP", acl_config:"ACL",
+        route_static:"静态路由", query_status:"状态查询", general_help:"概念问答"
+      }[data.intent] || data.intent;
+      stages.push(`<span class="pipe-stage intent">🎯 ${escHtml(intentLabel)}</span>`);
+    }
+    if (data.rag_sources && data.rag_sources.length) {
+      stages.push(`<span class="pipe-stage rag">📚 RAG×${data.rag_sources.length}</span>`);
+    }
+    if (data.generated_commands && data.generated_commands.length) {
+      stages.push(`<span class="pipe-stage rag" style="color:#a5d6ff;border-color:rgba(165,214,255,.25);background:rgba(165,214,255,.08)">⚙ 命令×${data.generated_commands.length}</span>`);
+    }
+    if (data.validation_warnings && data.validation_warnings.length) {
+      const hasBlock = data.validation_warnings.some(w => w.includes("阻断"));
+      stages.push(`<span class="pipe-stage ${hasBlock ? "err" : "rule"}">⚠ ${hasBlock ? "阻断" : `告警×${data.validation_warnings.length}`}</span>`);
+    }
+    if (data.ssh_auto_executed) {
+      stages.push(`<span class="pipe-stage ssh">✓ SSH已下发</span>`);
+    }
+    if (!stages.length) return null;
+    const bar = document.createElement("div");
+    bar.className = "pipeline-bar";
+    bar.innerHTML = stages.join(`<span class="pipe-arrow">›</span>`);
+    return bar;
+  }
+
+  function buildCmdBlock(cmds) {
+    const wrap = document.createElement("div");
+    wrap.className = "cmd-block";
+    const linesHtml = cmds.map((c, i) =>
+      `<span class="cmd-line" data-n="${i + 1}">${escHtml(c)}</span>`
+    ).join("\n");
+    wrap.innerHTML = `
+      <div class="cmd-block-header">
+        <span class="lang-tag">COMWARE CLI · ${cmds.length} 条命令</span>
+        <button class="btn btn-secondary btn-sm" onclick="copyCmds(this)">⎘ 复制</button>
+      </div>
+      <pre>${linesHtml}</pre>`;
+    return wrap;
+  }
+
+  function buildWarnBlock(warnings) {
+    const wrap = document.createElement("div");
+    wrap.className = "warn-block";
+    const items = warnings.map(w => `<li>${escHtml(w)}</li>`).join("");
+    const isBlocked = warnings.some(w => w.includes("阻断"));
+    wrap.innerHTML = `
+      <div class="w-title">${isBlocked ? "🚫 高危命令阻断" : "⚠ 规则校验提示"}</div>
+      <ul>${items}</ul>`;
+    return wrap;
+  }
+
+  function buildEchoBlock(output, title) {
+    const wrap = document.createElement("div");
+    wrap.className = "echo-block";
+    wrap.innerHTML = `
+      <div class="echo-block-header">
+        <span>${escHtml(title)}</span>
+      </div>
+      <pre>${escHtml(output)}</pre>`;
+    return wrap;
+  }
+
+  window.copyCmds = async (btn) => {
+    if (!lastCommands.length) return;
+    try {
+      await navigator.clipboard.writeText(lastCommands.join("\n"));
+      const orig = btn.textContent;
+      btn.textContent = "✓ 已复制";
+      setTimeout(() => btn.textContent = orig, 1500);
+    } catch {
+      alert("复制失败，请手动选择复制。");
+    }
+  };
+
+  function scrollBottom() {
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  // ── 更新右侧面板 ──────────────────────────────────────────────────────
+  function updateSidePanels(data) {
+    // 命令显示
+    const cmdsEl = $("cmds-display");
+    if (data.generated_commands && data.generated_commands.length) {
+      lastCommands = data.generated_commands;
+      cmdsEl.className = "";
+      cmdsEl.textContent = lastCommands.join("\n");
+    }
+
+    // 意图与槽位（详情面板）
+    const infoIntent = $("info-intent");
+    if (data.intent) {
+      const slotsText = data.slots && Object.keys(data.slots).length
+        ? Object.entries(data.slots).map(([k,v]) => `<span style="color:var(--teal)">${k}</span>: ${escHtml(String(v))}`).join(" · ")
+        : "（无槽位）";
+      infoIntent.innerHTML = `<span class="pipe-stage intent" style="display:inline-flex;margin-bottom:0.4rem">🎯 ${escHtml(data.intent)}</span><br><span style="color:var(--muted)">${slotsText}</span>`;
+    }
+
+    // RAG 来源
+    const infoRag = $("info-rag");
+    if (data.rag_sources && data.rag_sources.length) {
+      const unique = [...new Set(data.rag_sources)];
+      infoRag.innerHTML = unique.map(s => `<span class="rag-tag">📄 ${escHtml(s)}</span>`).join("");
+    }
+
+    // 告警
+    const infoWarn = $("info-warnings");
+    if (data.validation_warnings && data.validation_warnings.length) {
+      infoWarn.innerHTML = `<ul style="margin:0;padding-left:1rem;line-height:1.7;color:var(--warn)">
+        ${data.validation_warnings.map(w => `<li>${escHtml(w)}</li>`).join("")}
+      </ul>`;
+    } else {
+      infoWarn.textContent = "暂无校验告警";
+      infoWarn.style.color = "var(--ok)";
+    }
+  }
+
+  // ── 实时流水线条（SSE 专用）─────────────────────────────────────────
+  const STAGE_DEFS = [
+    { key: "guard",       icon: "🛡",  name: "提示注入扫描" },
+    { key: "understand",  icon: "🎯",  name: "意图理解" },
+    { key: "retrieve",    icon: "📚",  name: "RAG 检索" },
+    { key: "synthesize",  icon: "✍",   name: "命令合成" },
+    { key: "validate",    icon: "⚙",   name: "规则校验" },
+  ];
+
+  function buildLivePipeline(traceId) {
+    const wrap = document.createElement("div");
+    wrap.className = "live-pipeline";
+    const trace = document.createElement("div");
+    trace.className = "lp-trace";
+    trace.innerHTML = `trace_id=<b>${escHtml(traceId || "...")}</b>`;
+    wrap.appendChild(trace);
+    STAGE_DEFS.forEach(s => {
+      const step = document.createElement("div");
+      step.className = "lp-step";
+      step.dataset.stage = s.key;
+      step.innerHTML = `<div class="lp-name"><span class="lp-icon">${s.icon}</span>${s.name}</div><div class="lp-detail">等待中…</div>`;
+      wrap.appendChild(step);
+    });
+    const summary = document.createElement("div");
+    summary.className = "lp-summary";
+    summary.dataset.role = "summary";
+    wrap.appendChild(summary);
+    return wrap;
+  }
+
+  function setStage(pipelineEl, stage, status, detail, klass) {
+    if (!pipelineEl) return;
+    const trace = pipelineEl.querySelector(".lp-trace");
+    if (status === "trace" && detail && trace) trace.innerHTML = `trace_id=<b>${escHtml(detail)}</b>`;
+    const step = pipelineEl.querySelector(`.lp-step[data-stage="${stage}"]`);
+    if (!step) return;
+    step.classList.remove("running", "done", "flagged", "blocked", "skipped");
+    if (klass) step.classList.add(klass);
+    if (status === "started") step.classList.add("running");
+    if (detail !== undefined) {
+      const dt = step.querySelector(".lp-detail");
+      if (dt) dt.textContent = detail;
+    }
+  }
+
+  function appendSummary(pipelineEl, html) {
+    const s = pipelineEl?.querySelector('[data-role="summary"]');
+    if (s) s.innerHTML = html;
+  }
+
+  // 解析 SSE 流（fetch + ReadableStream + TextDecoder）
+  async function* sseStream(response) {
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder("utf-8");
+    let buf = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      let idx;
+      while ((idx = buf.indexOf("\n\n")) !== -1) {
+        const chunk = buf.slice(0, idx); buf = buf.slice(idx + 2);
+        let event = "message", data = "";
+        chunk.split("\n").forEach(line => {
+          if (line.startsWith("event:")) event = line.slice(6).trim();
+          else if (line.startsWith("data:")) data += line.slice(5).trim();
+        });
+        if (data) {
+          try { yield { event, data: JSON.parse(data) }; }
+          catch { yield { event, data: { _raw: data } }; }
+        }
+      }
+    }
+  }
+
+  // ── 发送消息（SSE 流式 + 兜底 fallback）─────────────────────────────
+  async function send(text) {
+    text = (text || $("input").value).trim();
+    if (!text) return;
+    const sid = $("sid").value.trim() || "default";
+    $("input").value = "";
+    autoResize($("input"));
+
+    appendUserMsg(text);
+
+    // 直接构造 bot 消息容器，包含实时流水线条
+    const botWrap = document.createElement("div");
+    botWrap.className = "msg-wrap bot";
+    const botBody = document.createElement("div");
+    botBody.className = "msg-body";
+    const pipelineEl = buildLivePipeline("");
+    botBody.appendChild(pipelineEl);
+    botWrap.innerHTML = `<div class="msg-avatar">AI</div>`;
+    botWrap.appendChild(botBody);
+    messagesEl.appendChild(botWrap);
+    scrollBottom();
+
+    const btn = $("send-btn");
+    btn.disabled = true;
+    const t0 = performance.now();
+
+    const autoSsh  = $("auto-ssh").checked;
+    const confirmA = $("confirm-auto-ssh").checked;
+    const payload = {
+      message: text, session_id: sid,
+      auto_execute_ssh: autoSsh, confirm_auto_execute: confirmA,
+    };
+
+    let final = null;
+    let errored = null;
+
+    try {
+      const r = await fetch(API + "/api/chat/stream", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": "text/event-stream" },
+        body: JSON.stringify(payload),
+      });
+      if (!r.ok || !r.body) throw new Error("SSE 接口不可用：" + r.status);
+
+      for await (const ev of sseStream(r)) {
+        const d = ev.data;
+        if (ev.event === "trace") setStage(pipelineEl, null, "trace", d.trace_id);
+        else if (ev.event === "stage") handleStageEvent(pipelineEl, d);
+        else if (ev.event === "final") final = d.payload;
+        else if (ev.event === "error") errored = d.message || "服务异常";
+      }
+    } catch (e) {
+      // SSE 失败时降级到 /api/chat（一次性）
       try {
-        const r = await fetch(API + "/api/chat", {
+        const r2 = await fetch(API + "/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message: text, session_id: sid }),
+          body: JSON.stringify(payload),
         });
-        const d = await r.json();
-        if (!r.ok) {
-          appendMsg("bot", "错误: " + (d.detail || JSON.stringify(d)));
-          return;
-        }
-        let meta = [];
-        if (d.intent) meta.push("意图: " + d.intent);
-        if (d.rag_sources && d.rag_sources.length) meta.push("引用: " + [...new Set(d.rag_sources)].join(", "));
-        appendMsg("bot", d.reply, meta.filter(Boolean).join(" · "));
-        if (d.generated_commands && d.generated_commands.length) {
-          lastCommands = d.generated_commands;
-          cmdsEl.textContent = lastCommands.join("\n");
-        }
-      } catch (e) {
-        appendMsg("bot", "请求失败: " + e);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "发送";
+        const d = await r2.json();
+        if (!r2.ok) errored = d.detail || JSON.stringify(d);
+        else final = d;
+      } catch (e2) {
+        errored = "请求失败：" + String(e2);
       }
+    } finally {
+      btn.disabled = false;
     }
 
-    document.getElementById("send").addEventListener("click", send);
-    inputEl.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
-    });
+    const totalSec = ((performance.now() - t0) / 1000).toFixed(2);
 
-    document.getElementById("copy-cmd").addEventListener("click", async () => {
-      const t = cmdsEl.textContent || "";
-      if (!t || t.includes("（")) {
-        alert("暂无可复制命令。");
-        return;
-      }
-      try {
-        await navigator.clipboard.writeText(lastCommands.length ? lastCommands.join("\n") : t);
-        appendMsg("bot", "已复制到剪贴板。", "");
-      } catch {
-        alert("复制失败，请手动选择复制。");
-      }
-    });
+    if (errored) {
+      const errEl = document.createElement("div");
+      errEl.className = "bubble";
+      errEl.style.cssText = "color:var(--danger);border-color:rgba(248,81,73,.3)";
+      errEl.textContent = "❌ 错误：" + errored;
+      botBody.appendChild(errEl);
+      scrollBottom();
+      return;
+    }
 
-    document.getElementById("reset-sess").addEventListener("click", async () => {
-      const sid = sidEl.value.trim() || "default";
-      try {
-        await fetch(API + "/api/session/" + encodeURIComponent(sid) + "/reset", { method: "POST" });
-        messagesEl.innerHTML = "";
-        lastCommands = [];
-        cmdsEl.textContent = "（已清空）";
-        appendMsg("bot", "会话已重置，可重新开始对话。", "");
-      } catch (e) {
-        alert("重置失败: " + e);
+    if (final) {
+      // 最终汇总显示
+      const summaryParts = [`<b>总耗时</b> ${totalSec}s`];
+      if (final.stage_timings) {
+        const top = Object.entries(final.stage_timings)
+          .sort((a, b) => b[1] - a[1]).slice(0, 3)
+          .map(([k, v]) => `${k} ${v}s`).join(" · ");
+        if (top) summaryParts.push(`<b>耗时 Top3</b> ${top}`);
       }
-    });
+      if (final.rag_avg_distance != null) summaryParts.push(`<b>RAG 平均距离</b> ${final.rag_avg_distance}`);
+      appendSummary(pipelineEl, summaryParts.join(" · "));
 
-    document.getElementById("export-audit").addEventListener("click", (e) => {
-      e.preventDefault();
-      const sid = sidEl.value.trim() || "default";
-      window.open(API + "/api/session/" + encodeURIComponent(sid) + "/audit", "_blank", "noopener");
-    });
+      // 渲染主回复内容（不再创建独立的"AI 头像"块）
+      renderBotPayload(botBody, final);
+      updateSidePanels(final);
+      lastIntent = final.intent;
+      if (final.generated_commands && final.generated_commands.length) {
+        document.querySelector('[data-tab="tab-cmd"]').click();
+      }
+    }
+    scrollBottom();
+  }
 
-    document.getElementById("exec").addEventListener("click", async () => {
-      const sid = sidEl.value.trim() || "default";
-      if (!lastCommands.length) {
-        alert("请先在对话中生成命令。");
-        return;
+  // 处理单个 stage 事件并更新流水线条
+  function handleStageEvent(pipelineEl, d) {
+    const { stage, status } = d;
+    if (status === "started") {
+      setStage(pipelineEl, stage, "started", "处理中…");
+      return;
+    }
+    // completed
+    let detail = `${d.elapsed ?? 0}s`;
+    let klass = "done";
+    if (stage === "guard") {
+      if (d.flagged) {
+        detail = `${d.risk_level || "low"} · ${(d.categories || []).join(",")}`;
+        klass = "flagged";
+      } else { detail = `通过 (${d.elapsed ?? 0}s)`; }
+    } else if (stage === "understand") {
+      detail = `${d.intent || "—"} · ${d.elapsed}s`;
+      if (d.needs_clarification) klass = "flagged";
+    } else if (stage === "retrieve") {
+      detail = `命中 ${d.rag_count ?? 0} · 距离 ${d.rag_avg_distance ?? "—"} · ${d.elapsed}s`;
+      if ((d.rag_count ?? 0) === 0) klass = "skipped";
+    } else if (stage === "synthesize") {
+      detail = (d.branch === "config")
+        ? `生成 ${d.command_count ?? 0} 条命令 · ${d.elapsed}s`
+        : `回答生成 · ${d.elapsed}s`;
+    } else if (stage === "validate") {
+      detail = d.blocked ? `阻断！${d.warning_count} 条告警` : `通过${d.warning_count ? ` · ${d.warning_count} 提示` : ""} · ${d.elapsed}s`;
+      if (d.blocked) klass = "blocked";
+      else if (d.warning_count) klass = "flagged";
+    } else if (stage === "ssh") {
+      const stepWrap = pipelineEl.parentElement;
+      if (stepWrap) {
+        const note = document.createElement("div");
+        note.className = "lp-summary";
+        note.style.color = (d.status === "completed" ? "var(--ok)" : "var(--danger)");
+        note.innerHTML = `<b>SSH 自动下发</b>：${d.status} ${d.verification_status ? "· " + d.verification_status : ""} ${d.elapsed ? "· " + d.elapsed + "s" : ""}`;
+        pipelineEl.appendChild(note);
       }
-      if (!document.getElementById("confirm-exec").checked) {
-        alert("请勾选确认：仅在实验环境执行。");
-        return;
-      }
+      return;
+    }
+    setStage(pipelineEl, stage, "completed", detail, klass);
+  }
+
+  // 在 botBody 上追加最终结果（已有流水线条），不再使用 buildBotMsg
+  function renderBotPayload(body, data) {
+    const { reply, generated_commands, validation_warnings,
+            rag_sources, ssh_auto_executed, ssh_raw_output } = data;
+    if (reply && reply.trim()) {
+      const bubble = document.createElement("div");
+      bubble.className = "bubble md-content";
+      try { bubble.innerHTML = typeof marked !== "undefined" ? marked.parse(reply.trim()) : escHtml(reply.trim()); }
+      catch { bubble.textContent = reply.trim(); }
+      body.appendChild(bubble);
+    }
+    if (generated_commands && generated_commands.length) body.appendChild(buildCmdBlock(generated_commands));
+    if (validation_warnings && validation_warnings.length) body.appendChild(buildWarnBlock(validation_warnings));
+    if (rag_sources && rag_sources.length) {
+      const srcWrap = document.createElement("div");
+      srcWrap.className = "rag-sources";
+      [...new Set(rag_sources)].forEach(s => {
+        const tag = document.createElement("span");
+        tag.className = "rag-tag"; tag.textContent = "📄 " + s;
+        srcWrap.appendChild(tag);
+      });
+      body.appendChild(srcWrap);
+    }
+    if (ssh_auto_executed && ssh_raw_output) body.appendChild(buildEchoBlock(ssh_raw_output, "自动下发回显"));
+  }
+
+  // ── SSH 执行 ──────────────────────────────────────────────────────────
+  async function execSSH() {
+    const sid = $("sid").value.trim() || "default";
+    if (!lastCommands.length) { alert("请先在对话中生成命令。"); return; }
+    if (!$("confirm-exec").checked) { alert("请勾选「确认仅在实验环境执行」。"); return; }
+
+    const execBtn = $("exec-btn");
+    execBtn.disabled = true;
+    execBtn.textContent = "执行中…";
+
+    // 切到执行面板
+    document.querySelector('[data-tab="tab-exec"]').click();
+    $("exec-output").textContent = "正在连接设备…";
+    $("exec-status-bar").innerHTML = `<span style="color:var(--muted)">⏳ 正在执行…</span>`;
+    $("diag-section").style.display = "none";
+    $("report-section").style.display = "none";
+
+    try {
       const r = await fetch(API + "/api/execute", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ session_id: sid, commands: lastCommands, confirm: true }),
+        body: JSON.stringify({
+          session_id: sid,
+          commands: lastCommands,
+          confirm: true,
+          with_echo_report: $("echo-report").checked,
+        }),
       });
       const d = await r.json();
-      let body = "";
-      if (d.output) body += d.output;
-      body += "\n\n———\n回显判定: " + (d.verification_status || "—");
-      if (d.verification_reasons && d.verification_reasons.length)
-        body += "\n依据: " + d.verification_reasons.join("；");
-      if (d.diagnosis) body += "\n\n【诊断与修正建议】\n" + d.diagnosis;
-      if (d.error) body += "\n\n" + d.error;
-      appendMsg("bot", body.trim() || JSON.stringify(d), d.ok ? "闭环：判定通过" : "闭环：请复核回显/诊断");
-    });
+      $("exec-output").textContent = d.output || "（无回显）";
 
-    refreshHealth();
-    setInterval(refreshHealth, 15000);
-    appendMsg("bot", "你好。我是 Comware V7 配置辅助原型：请先配置 .env 中的国内大模型（默认通义千问兼容接口）并运行知识库入库；然后可描述 VLAN、接口 IP、ACL 等需求。", "");
-  </script>
+      const vstat = d.verification_status || "unknown";
+      const vIcon = vstat === "success" ? "✓" : vstat === "failure" ? "✗" : "?";
+      const reasons = d.verification_reasons ? d.verification_reasons.join("；") : "";
+      $("exec-status-bar").innerHTML = `
+        <span class="vstat ${vstat}">${vIcon} ${vstat.toUpperCase()}</span>
+        ${reasons ? `<span style="font-size:0.72rem;color:var(--muted)">${escHtml(reasons)}</span>` : ""}
+        ${d.error ? `<span style="color:var(--danger);font-size:0.72rem">${escHtml(d.error)}</span>` : ""}
+      `;
+
+      if (d.diagnosis) {
+        $("diag-section").style.display = "block";
+        $("diag-content").textContent = d.diagnosis;
+      }
+      if (d.echo_analysis_report) {
+        $("report-section").style.display = "block";
+        const rc = $("report-content");
+        rc.className = "report-box md-content";
+        try { rc.innerHTML = typeof marked !== "undefined" ? marked.parse(d.echo_analysis_report) : escHtml(d.echo_analysis_report); }
+        catch { rc.textContent = d.echo_analysis_report; }
+      }
+
+      // 同时在对话中插入结果消息
+      const resWrap = document.createElement("div");
+      resWrap.className = "msg-wrap bot";
+      const echoBlock = buildEchoBlock(d.output || "（无回显）", "SSH 执行回显");
+      const vEl = document.createElement("span");
+      vEl.className = `vstat ${vstat}`;
+      vEl.textContent = `${vIcon} ${vstat.toUpperCase()}${reasons ? " · " + reasons : ""}`;
+      const bodyEl = document.createElement("div");
+      bodyEl.className = "msg-body";
+      const pipeEl = document.createElement("div");
+      pipeEl.className = "pipeline-bar";
+      pipeEl.innerHTML = `<span class="pipe-stage ssh">SSH 执行完成</span>`;
+      bodyEl.appendChild(pipeEl);
+      bodyEl.appendChild(vEl);
+      bodyEl.appendChild(echoBlock);
+      if (d.diagnosis) {
+        const diagEl = buildWarnBlock([d.diagnosis]);
+        diagEl.querySelector(".w-title").textContent = "🔧 LLM 诊断建议";
+        bodyEl.appendChild(diagEl);
+      }
+      resWrap.innerHTML = `<div class="msg-avatar">AI</div>`;
+      resWrap.appendChild(bodyEl);
+      messagesEl.appendChild(resWrap);
+      scrollBottom();
+    } catch (e) {
+      $("exec-status-bar").innerHTML = `<span class="vstat failure">✗ 连接失败：${escHtml(String(e))}</span>`;
+      $("exec-output").textContent = String(e);
+    } finally {
+      execBtn.disabled = false;
+      execBtn.textContent = "▶ SSH 下发";
+    }
+  }
+
+  // ── 事件绑定 ──────────────────────────────────────────────────────────
+  $("send-btn").addEventListener("click", () => send());
+  $("input").addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
+  });
+  $("input").addEventListener("input", function() { autoResize(this); });
+
+  // 快捷场景按钮
+  document.querySelectorAll("[data-prompt]").forEach(btn => {
+    btn.addEventListener("click", () => send(btn.dataset.prompt));
+  });
+
+  $("copy-cmd").addEventListener("click", async () => {
+    if (!lastCommands.length) { alert("暂无命令。"); return; }
+    try {
+      await navigator.clipboard.writeText(lastCommands.join("\n"));
+      $("copy-cmd").textContent = "✓ 已复制";
+      setTimeout(() => { $("copy-cmd").textContent = "⎘ 复制命令"; }, 1500);
+    } catch { alert("复制失败，请手动复制。"); }
+  });
+
+  $("clear-cmds").addEventListener("click", () => {
+    lastCommands = [];
+    $("cmds-display").className = "cmds-empty";
+    $("cmds-display").textContent = "已清除";
+  });
+
+  $("reset-sess").addEventListener("click", async () => {
+    const sid = $("sid").value.trim() || "default";
+    try {
+      await fetch(API + "/api/session/" + encodeURIComponent(sid) + "/reset", { method: "POST" });
+      messagesEl.innerHTML = "";
+      lastCommands = [];
+      $("cmds-display").className = "cmds-empty";
+      $("cmds-display").textContent = "已清空";
+      appendWelcome();
+    } catch (e) { alert("重置失败：" + e); }
+  });
+
+  $("exec-btn").addEventListener("click", execSSH);
+
+  $("export-audit").addEventListener("click", e => {
+    e.preventDefault();
+    const sid = $("sid").value.trim() || "default";
+    window.open(API + "/api/session/" + encodeURIComponent(sid) + "/audit", "_blank", "noopener");
+  });
+
+  $("auto-ssh").addEventListener("change", function() {
+    const wrap = $("confirm-auto-wrap");
+    wrap.style.opacity = this.checked ? "1" : "0.35";
+    wrap.style.pointerEvents = this.checked ? "auto" : "none";
+    if (!this.checked) $("confirm-auto-ssh").checked = false;
+  });
+
+  // ── 欢迎消息 ──────────────────────────────────────────────────────────
+  function appendWelcome() {
+    const wrap = document.createElement("div");
+    wrap.className = "msg-wrap bot";
+    wrap.innerHTML = `
+      <div class="msg-avatar">AI</div>
+      <div class="msg-body">
+        <div class="bubble">
+你好，我是基于 <strong>H3C Comware V7</strong> 的网络配置智能辅助助手。
+
+你可以用自然语言描述配置需求，例如：
+• 把 GE1/0/1 配置为 Access 口并加入 VLAN 20
+• 为 Vlan-interface10 配置 IP 192.168.10.1/24
+• 配置一条高级 ACL 禁止某网段访问
+• 查看当前路由表
+
+系统会从 H3C 官方文档中检索相关片段（RAG），生成结构化命令，经过安全校验后可选通过 SSH 下发到设备。
+
+<span style="color:var(--muted);font-size:0.8em">首次使用请点击右上角 ⚙ 按钮配置大模型 API Key 和 SSH 连接信息。</span>
+        </div>
+      </div>`;
+    messagesEl.appendChild(wrap);
+  }
+
+  async function refreshAuditStats() {
+    try {
+      const r = await fetch(API + "/api/audit/stats");
+      const d = await r.json();
+      $("info-audit-stats").innerHTML = `
+        <table style="width:100%;border-collapse:collapse;font-size:0.75rem">
+          <tr><td style="color:var(--muted);padding:0.15rem 0">总对话轮次</td><td>${d.total_chat_turns ?? 0}</td></tr>
+          <tr><td style="color:var(--muted);padding:0.15rem 0">SSH 执行次数</td><td>${d.total_executions ?? 0}</td></tr>
+          <tr><td style="color:var(--muted);padding:0.15rem 0">成功执行</td><td style="color:var(--ok)">${d.success_executions ?? 0}</td></tr>
+          <tr><td style="color:var(--muted);padding:0.15rem 0">失败执行</td><td style="color:var(--danger)">${d.failure_executions ?? 0}</td></tr>
+          <tr><td style="color:var(--muted);padding:0.15rem 0">独立会话数</td><td>${d.distinct_sessions ?? 0}</td></tr>
+        </table>`;
+    } catch { $("info-audit-stats").textContent = "加载失败"; }
+  }
+
+  // ── 设置弹窗 ──────────────────────────────────────────────────────────
+  const settingsOverlay = $("settings-overlay");
+
+  function openSettings() {
+    const status = $("cfg-status");
+    status.className = "cfg-status";
+    status.style.display = "none";
+    $("cfg-llm-key").value = "";
+    $("cfg-ssh-pass").value = "";
+    fetch(API + "/api/config").then(r => r.json()).then(d => {
+      $("cfg-key-hint").textContent = d.llm_api_key_set
+        ? "当前已配置（" + d.llm_api_key_hint + "），留空则不修改"
+        : "尚未配置，请填写";
+      $("cfg-llm-url").value = d.llm_base_url || "";
+      $("cfg-llm-model").value = d.llm_model || "";
+      $("cfg-ssh-host").value = d.ssh_host || "";
+      $("cfg-ssh-port").value = d.ssh_port || 22;
+      $("cfg-ssh-user").value = d.ssh_username || "";
+      $("cfg-ssh-type").value = d.ssh_device_type || "hp_comware";
+    }).catch(() => {});
+    settingsOverlay.classList.add("show");
+  }
+
+  function closeSettings() { settingsOverlay.classList.remove("show"); }
+
+  async function saveSettings() {
+    const payload = {};
+    const key = $("cfg-llm-key").value.trim();
+    const url = $("cfg-llm-url").value.trim();
+    const model = $("cfg-llm-model").value.trim();
+    const host = $("cfg-ssh-host").value.trim();
+    const port = parseInt($("cfg-ssh-port").value, 10);
+    const user = $("cfg-ssh-user").value.trim();
+    const pass = $("cfg-ssh-pass").value.trim();
+    const dtype = $("cfg-ssh-type").value;
+
+    if (key)   payload.llm_api_key = key;
+    if (url)   payload.llm_base_url = url;
+    if (model) payload.llm_model = model;
+    payload.ssh_host = host;
+    if (!isNaN(port) && port > 0) payload.ssh_port = port;
+    payload.ssh_username = user;
+    if (pass) payload.ssh_password = pass;
+    payload.ssh_device_type = dtype;
+
+    const status = $("cfg-status");
+    const saveBtn = $("cfg-save");
+    saveBtn.disabled = true;
+    saveBtn.textContent = "保存中…";
+
+    try {
+      const r = await fetch(API + "/api/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const d = await r.json();
+      if (r.ok && d.ok) {
+        status.className = "cfg-status ok";
+        status.textContent = "✓ 配置已保存并立即生效";
+        status.style.display = "block";
+        refreshHealth();
+        setTimeout(closeSettings, 1200);
+      } else {
+        status.className = "cfg-status err";
+        status.textContent = "✗ 保存失败：" + (d.detail || d.message || JSON.stringify(d));
+        status.style.display = "block";
+      }
+    } catch (e) {
+      status.className = "cfg-status err";
+      status.textContent = "✗ 请求失败：" + e;
+      status.style.display = "block";
+    } finally {
+      saveBtn.disabled = false;
+      saveBtn.textContent = "保存并应用";
+    }
+  }
+
+  window.openSettings = openSettings;
+  $("open-settings").addEventListener("click", e => { e.preventDefault(); openSettings(); });
+  $("close-settings").addEventListener("click", closeSettings);
+  $("cfg-cancel").addEventListener("click", closeSettings);
+  $("cfg-save").addEventListener("click", saveSettings);
+  settingsOverlay.addEventListener("click", e => { if (e.target === settingsOverlay) closeSettings(); });
+
+  appendWelcome();
+  refreshHealth();
+  refreshAuditStats();
+  setInterval(refreshHealth, 20000);
+  setInterval(refreshAuditStats, 30000);
+</script>
 </body>
 </html>

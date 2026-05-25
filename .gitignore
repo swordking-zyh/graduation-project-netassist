@@ -9,8 +9,20 @@ __pycache__/
 *$py.class
 .Python
 .venv/
+.venv_run/
 venv/
 ENV/
+.pytest_cache/
+.locks/
+
+# 打包产物（可本地重建）
+build/
+dist/
+*.spec.bak
+
+# HuggingFace / Sentence-Transformers 本地模型缓存
+models--*/
+models/
 
 # 向量库与运行时数据（可本地重建：python scripts/ingest_knowledge.py）
 data/chroma_db/
