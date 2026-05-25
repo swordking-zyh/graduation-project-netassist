@@ -35,6 +35,17 @@ cd graduation-project-netassist
 
 > 首次运行约需 3–5 分钟（装依赖 + 下载嵌入模型），之后每次启动约 15 秒。
 
+### 嵌入模型获取方式
+
+项目默认不把 Sentence-Transformers 模型文件提交到 Git 仓库，以免仓库体积过大。首次构建 RAG 知识库时，程序会自动下载 `paraphrase-multilingual-MiniLM-L12-v2`。
+
+如果运行环境访问 HuggingFace 较慢，可以改用 Release 附件中的离线模型包：
+
+1. 打开 [GitHub Releases](https://github.com/swordking-zyh/graduation-project-netassist/releases/tag/v1.0.0)。
+2. 下载 `models--sentence-transformers--paraphrase-multilingual-MiniLM-L12-v2.zip`。
+3. 解压到项目根目录，确保出现 `models--sentence-transformers--paraphrase-multilingual-MiniLM-L12-v2/` 文件夹。
+4. 再双击 `启动.bat` 或运行 `python scripts/ingest_knowledge.py`，系统会优先使用本地模型快照。
+
 | 脚本 | 作用 | 使用方式 |
 |------|------|----------|
 | **`启动.bat`** | 一键完整启动 | 双击运行 |
