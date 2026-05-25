@@ -1,8 +1,14 @@
 # NetAssist — 大语言模型增强的网络配置智能助手
 
-> 本科毕业设计 · 信息安全专业 · H3C Comware V7 园区交换机场景
+> 本科毕业设计 · 信息安全专业 · 面向 H3C Comware V7 园区交换机的 LLM + RAG 网络配置自动化原型
 
-用中文描述你要做什么，系统自动从 H3C 官方文档中检索相关片段（RAG），生成结构化 CLI 命令，经双层安全校验后可选 SSH 下发到设备，并对回显进行三路判定与 LLM 诊断，全程写入 SQLite 审计日志。
+NetAssist 是一个可本地运行的网络配置智能助手。用户用中文描述配置需求后，系统会检索内置 H3C 知识库，生成符合 Comware V7 风格的 CLI 命令，并在下发前经过提示注入预扫描、命令黑名单、依赖规则、人工确认等安全控制。若配置了实验设备或 HCL 模拟器，系统还可以通过 Netmiko SSH 下发命令，解析设备回显，并将对话与执行过程写入带 SHA-256 哈希链的 SQLite 审计日志。
+
+这个仓库适合三类使用方式：
+
+- **毕业设计/答辩演示**：双击 `启动.bat`，浏览器中展示“自然语言 → RAG 引用 → 命令生成 → 规则校验 → 可选 SSH 下发 → 审计导出”的完整流程。
+- **网络自动化学习**：阅读 `app/services/` 中的流水线、RAG、规则引擎、SSH 执行和审计模块，理解 LLM 如何安全接入网络配置场景。
+- **二次开发原型**：替换 `.env` 中的大模型接口、扩充 `data/knowledge/` 文档或增加规则，即可适配更多 H3C 配置意图。
 
 ```powershell
 git clone https://github.com/swordking-zyh/graduation-project-netassist.git
@@ -14,12 +20,20 @@ cd graduation-project-netassist
 系统: 意图识别 → RAG检索 → 命令合成 → 规则校验 → [可选SSH下发] → 回显判定
 ```
 
-## 项目特色
+## 核心亮点
 
 - **面向 H3C Comware V7 的专用配置助手**：覆盖 VLAN、接口 IP、ACL、静态路由、QoS、组播、IPv6、IRF、Telemetry、状态查询和概念帮助等典型运维意图。
 - **RAG + 规则引擎约束命令生成**：内置 18 份 H3C 知识库 Markdown，启动时自动构建 Chroma 向量库，生成命令前会引用领域片段并执行高危命令、依赖关系和厂商风格校验。
 - **安全可控的下发闭环**：提示注入预扫描、JSON 结构约束、黑名单校验、人工确认、Netmiko SSH 下发、回显语义判定和失败诊断串联成完整链路。
 - **可审计、可复现实验原型**：对话和执行记录写入 SQLite，并通过 SHA-256 哈希链保护完整性；项目包含评测集、冒烟脚本、单元测试和一键启动脚本，方便答辩演示或二次开发。
+
+## 最快体验
+
+1. 安装 Python 3.10+。
+2. 克隆本仓库。
+3. 双击 `启动.bat`。
+4. 首次运行时填写 OpenAI 兼容大模型 API Key。
+5. 如果网络访问 HuggingFace 较慢，从 [Release v1.0.0](https://github.com/swordking-zyh/graduation-project-netassist/releases/tag/v1.0.0) 下载模型包并解压到项目根目录。
 
 ---
 
