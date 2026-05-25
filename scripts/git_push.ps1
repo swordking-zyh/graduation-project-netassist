@@ -8,7 +8,7 @@ $ErrorActionPreference = "Stop"
 $ProjectRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 Set-Location $ProjectRoot
 
-$RemoteUrl = "https://github.com/YOUR_USERNAME/NetAssist.git"  # ← 改成你的仓库地址
+$RemoteUrl = "https://github.com/swordking-zyh/graduation-project-netassist.git"
 
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     Write-Host "未检测到 Git。请先安装: https://git-scm.com/download/win" -ForegroundColor Red

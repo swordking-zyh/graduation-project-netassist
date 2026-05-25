@@ -4,6 +4,11 @@
 
 用中文描述你要做什么，系统自动从 H3C 官方文档中检索相关片段（RAG），生成结构化 CLI 命令，经双层安全校验后可选 SSH 下发到设备，并对回显进行三路判定与 LLM 诊断，全程写入 SQLite 审计日志。
 
+```powershell
+git clone https://github.com/swordking-zyh/graduation-project-netassist.git
+cd graduation-project-netassist
+```
+
 ```
 你: 把 GE1/0/1 配成 Trunk 口放行 VLAN 10 和 20
 系统: 意图识别 → RAG检索 → 命令合成 → 规则校验 → [可选SSH下发] → 回显判定
